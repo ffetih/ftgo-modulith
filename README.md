@@ -24,7 +24,7 @@ database.
 `shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
 the business.
 
-`consumer` and `restaurant` are ready. The other modules are still empty.
+`consumer`, `restaurant` and `order` are ready. The other modules are still empty.
 
 | Request | What it does |
 |---|---|
@@ -33,6 +33,12 @@ the business.
 | `POST /restaurants` | a new restaurant with its menu |
 | `GET /restaurants/{id}` | one restaurant with its menu |
 | `PUT /restaurants/{id}/menu` | a new menu in place of the old one |
+| `POST /orders` | a new order, with the prices of the menu |
+| `GET /orders/{id}` | one order |
+| `POST /orders/{id}/accept` | the restaurant takes it, and says when it will be ready |
+| `POST /orders/{id}/preparing` | the kitchen starts |
+| `POST /orders/{id}/ready` | the kitchen is done |
+| `POST /orders/{id}/cancel` | possible until the kitchen starts |
 
 ## Start
 
