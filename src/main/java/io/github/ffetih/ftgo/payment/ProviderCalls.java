@@ -31,8 +31,11 @@ class ProviderCalls {
     if (chargeId == null) {
       chargeId = results.opened(payment.getId(), provider.open(payment.getId().toString(), payment.getAmount()));
     }
-    // also when it is cancelled: an earlier call can have taken the money, only this answer tells us
-    results.charged(payment.getId(), provider.charge(chargeId, payment.getCardToken()));
+    // also when it is cancelled: an earlier call can have taken the money, only the provider knows
+    var result = payment.getState().isClosing()
+        ? provider.close(chargeId)
+        : provider.charge(chargeId, payment.getCardToken());
+    results.charged(payment.getId(), result);
   }
 
   @Async

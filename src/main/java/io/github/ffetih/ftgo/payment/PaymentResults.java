@@ -1,15 +1,21 @@
 package io.github.ffetih.ftgo.payment;
 
+import io.github.ffetih.ftgo.payment.ChargeResult.Outcome;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 /** Writes down what the provider has answered, and tells the others. */
 @Service
 @Transactional
 class PaymentResults {
+
+  /** So long can the consumer look for his phone. */
+  static final Duration TIME_TO_CONFIRM = Duration.ofMinutes(15);
 
   private final PaymentRepository repository;
 
@@ -27,10 +33,15 @@ class PaymentResults {
     return payment.getChargeId();
   }
 
-  public void charged(UUID paymentId, boolean paid) {
+  public void charged(UUID paymentId, ChargeResult result) {
     var payment = repository.findById(paymentId).orElseThrow();
+    if (payment.getState().isClosing() && result.outcome() == Outcome.NEEDS_CONFIRMATION) {
+      // this answer is older than our wish to close it, so ask again, and now for closing
+      events.publishEvent(ChargeRequested.of(payment));
+      return;
+    }
     var before = payment.getState();
-    payment.charged(paid);
+    payment.charged(result, Instant.now().plus(TIME_TO_CONFIRM));
     if (before == payment.getState()) {
       return;
     }
@@ -38,12 +49,28 @@ class PaymentResults {
       case PAID -> events.publishEvent(new PaymentReceived(payment.getReference()));
       case DECLINED -> events.publishEvent(new PaymentDeclined(payment.getReference()));
       case REFUNDING -> events.publishEvent(new RefundRequested(paymentId));
-      default -> throw new IllegalStateException("Unexpected state " + payment.getState());
+      default -> {
+        // NEEDS_CONFIRMATION and CANCELLED: nobody has to do anything now
+      }
     }
   }
 
   public void refunded(UUID paymentId) {
     repository.findById(paymentId).orElseThrow().refunded();
+  }
+
+  /** Something has happened at the bank. We do not believe what we hear, we ask the provider. */
+  public void askAgain(String chargeId) {
+    repository.findByChargeId(chargeId)
+        .filter(payment -> payment.getState() == PaymentState.NEEDS_CONFIRMATION)
+        .ifPresent(payment -> events.publishEvent(ChargeRequested.of(payment)));
+  }
+
+  public void expire(Instant now) {
+    for (var payment : repository.findByStateAndConfirmByBefore(PaymentState.NEEDS_CONFIRMATION, now)) {
+      payment.expire();
+      events.publishEvent(ChargeRequested.of(payment));
+    }
   }
 
 }

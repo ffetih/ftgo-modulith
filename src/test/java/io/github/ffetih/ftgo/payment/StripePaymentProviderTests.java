@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.payment;
 
+import io.github.ffetih.ftgo.payment.ChargeResult.Outcome;
 import io.github.ffetih.ftgo.payment.FakeStripe.Trouble;
 import io.github.ffetih.ftgo.shared.Money;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +33,7 @@ class StripePaymentProviderTests {
     var id = provider.open("1", Money.of("21.50"));
 
     assertThat(stripe.intent(id).attempts).as("only announced").isZero();
-    assertThat(provider.charge(id, GOOD_CARD)).isTrue();
+    assertThat(provider.charge(id, GOOD_CARD)).isEqualTo(ChargeResult.PAID);
     assertThat(stripe.intent(id).amount).isEqualTo(2150);
     assertThat(stripe.intent(id).currency).isEqualTo("usd");
   }
@@ -41,12 +42,11 @@ class StripePaymentProviderTests {
   @ValueSource(strings = {
       "pm_card_visa_chargeDeclined",
       "pm_card_visa_chargeDeclinedInsufficientFunds",
-      "pm_card_authenticationRequired",
       "no card at all"})
   void saysNoWhenTheCardIsNotGood(String card) {
     var id = provider.open("1", Money.of("21.50"));
 
-    assertThat(provider.charge(id, card)).isFalse();
+    assertThat(provider.charge(id, card)).isEqualTo(ChargeResult.NOT_PAID);
   }
 
   @ParameterizedTest
@@ -57,7 +57,7 @@ class StripePaymentProviderTests {
     stripe.nextTime(trouble);
     assertThatThrownBy(() -> provider.charge(id, GOOD_CARD)).isInstanceOf(RestClientException.class);
 
-    assertThat(provider.charge(id, GOOD_CARD)).isTrue();
+    assertThat(provider.charge(id, GOOD_CARD)).isEqualTo(ChargeResult.PAID);
     assertThat(stripe.intent(id).attempts).isEqualTo(1);
   }
 
@@ -69,8 +69,33 @@ class StripePaymentProviderTests {
     assertThatThrownBy(() -> provider.charge(id, "pm_card_visa_chargeDeclined"))
         .isInstanceOf(RestClientException.class);
 
-    assertThat(provider.charge(id, "pm_card_visa_chargeDeclined")).isFalse();
+    assertThat(provider.charge(id, "pm_card_visa_chargeDeclined")).isEqualTo(ChargeResult.NOT_PAID);
     assertThat(stripe.intent(id).attempts).isEqualTo(1);
+  }
+
+  @Test
+  void sendsTheConsumerToHisBank() {
+    var id = provider.open("1", Money.of("21.50"));
+
+    var result = provider.charge(id, "pm_card_threeDSecure2Required");
+
+    assertThat(result.outcome()).isEqualTo(Outcome.NEEDS_CONFIRMATION);
+    assertThat(result.confirmationUrl()).startsWith(stripe.url());
+    assertThat(provider.charge(id, "pm_card_threeDSecure2Required")).as("asked again").isEqualTo(result);
+    assertThat(stripe.intent(id).attempts).isEqualTo(1);
+  }
+
+  @Test
+  void closesOnlyWhatIsNotPaid() {
+    var waiting = provider.open("1", Money.of("21.50"));
+    provider.charge(waiting, "pm_card_threeDSecure2Required");
+    assertThat(provider.close(waiting)).isEqualTo(ChargeResult.NOT_PAID);
+    assertThat(stripe.intent(waiting).status).isEqualTo("canceled");
+    assertThat(provider.close(waiting)).as("closed again").isEqualTo(ChargeResult.NOT_PAID);
+
+    var paid = provider.open("2", Money.of("21.50"));
+    provider.charge(paid, GOOD_CARD);
+    assertThat(provider.close(paid)).isEqualTo(ChargeResult.PAID);
   }
 
   @ParameterizedTest
@@ -92,7 +117,8 @@ class StripePaymentProviderTests {
   }
 
   private PaymentProvider provider(String key) {
-    return new StripePaymentProvider(new StripeProperties(key, stripe.url(), "usd"), RestClient.builder());
+    var properties = new StripeProperties(key, "", stripe.url(), "http://localhost/return", "usd");
+    return new StripePaymentProvider(properties, RestClient.builder());
   }
 
 }

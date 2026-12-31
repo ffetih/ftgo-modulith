@@ -108,6 +108,7 @@
           <!-- the tests never talk to the real Stripe, also when the key is set in the terminal -->
           <excludedEnvironmentVariables>
             <excludedEnvironmentVariable>STRIPE_SECRET_KEY</excludedEnvironmentVariable>
+            <excludedEnvironmentVariable>STRIPE_WEBHOOK_SECRET</excludedEnvironmentVariable>
           </excludedEnvironmentVariables>
         </configuration>
       </plugin>

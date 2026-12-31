@@ -31,5 +31,7 @@ ftgo:
   stripe:
     # empty: the demo provider. Only a test key works, and it never belongs into a file.
     secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     base-url: https://api.stripe.com
+    return-url: http://localhost:8080/payments/return
     currency: usd

@@ -52,7 +52,7 @@ class PaymentModuleTests {
 
   @Test
   void tellsThatTheMoneyIsThere(Scenario scenario) {
-    when(provider.charge("pi_1", "card")).thenReturn(true);
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
 
     scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
         .andWaitForEventOfType(PaymentReceived.class)
@@ -63,7 +63,7 @@ class PaymentModuleTests {
 
   @Test
   void tellsThatTheCardIsDeclined(Scenario scenario) {
-    when(provider.charge("pi_1", "card")).thenReturn(false);
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.NOT_PAID);
 
     scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
         .andWaitForEventOfType(PaymentDeclined.class)
@@ -73,7 +73,7 @@ class PaymentModuleTests {
 
   @Test
   void asksForTheSameChargeAgainWhenTheAnswerIsLost() {
-    when(provider.charge("pi_1", "card")).thenThrow(new IllegalStateException("timeout")).thenReturn(true);
+    when(provider.charge("pi_1", "card")).thenThrow(new IllegalStateException("timeout")).thenReturn(ChargeResult.PAID);
 
     payments.request(1, AMOUNT, "card");
     await().untilAsserted(() -> {
@@ -87,7 +87,7 @@ class PaymentModuleTests {
 
   @Test
   void givesTheMoneyBackOnlyOnce() {
-    when(provider.charge("pi_1", "card")).thenReturn(true);
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
     payments.request(1, AMOUNT, "card");
     waitForState(PaymentState.PAID);
 
@@ -106,7 +106,7 @@ class PaymentModuleTests {
     when(provider.charge("pi_1", "card")).thenAnswer(call -> {
       asked.countDown();
       answer.await(10, TimeUnit.SECONDS);
-      return true;
+      return ChargeResult.PAID;
     });
 
     payments.request(1, AMOUNT, "card");
@@ -123,7 +123,7 @@ class PaymentModuleTests {
 
   @Test
   void givesNothingBackWhenTheCardWasDeclined() {
-    when(provider.charge("pi_1", "card")).thenReturn(false);
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.NOT_PAID);
     payments.request(1, AMOUNT, "card");
     waitForState(PaymentState.DECLINED);
 

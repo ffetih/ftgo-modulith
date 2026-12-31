@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -35,6 +36,11 @@ class Payment {
   /** How the provider calls it. Empty until we have announced it there. */
   private String chargeId;
 
+  /** The page of the bank where the consumer confirms the payment. */
+  private String confirmationUrl;
+
+  private Instant confirmBy;
+
   protected Payment() {
   }
 
@@ -54,22 +60,34 @@ class Payment {
   }
 
   /** Takes the answer of the provider. The same answer can come twice, then the second one changes nothing. */
-  void charged(boolean paid) {
-    if (state != PaymentState.REQUESTED && state != PaymentState.CANCELLING) {
+  void charged(ChargeResult result, Instant confirmBy) {
+    if (!state.isOpen()) {
       return;
     }
-    if (!paid) {
-      state = PaymentState.DECLINED;
-      return;
+    switch (result.outcome()) {
+      case PAID -> state = state == PaymentState.CANCELLING ? PaymentState.REFUNDING : PaymentState.PAID;
+      case NOT_PAID -> state = state == PaymentState.CANCELLING ? PaymentState.CANCELLED : PaymentState.DECLINED;
+      case NEEDS_CONFIRMATION -> {
+        if (state == PaymentState.REQUESTED) {
+          state = PaymentState.NEEDS_CONFIRMATION;
+          this.confirmBy = confirmBy;
+        }
+        confirmationUrl = result.confirmationUrl();
+      }
     }
-    state = state == PaymentState.REQUESTED ? PaymentState.PAID : PaymentState.REFUNDING;
+  }
+
+  void expire() {
+    if (state == PaymentState.NEEDS_CONFIRMATION) {
+      state = PaymentState.EXPIRING;
+    }
   }
 
   void cancel() {
-    if (state == PaymentState.REQUESTED) {
-      state = PaymentState.CANCELLING;
-    } else if (state == PaymentState.PAID) {
+    if (state == PaymentState.PAID) {
       state = PaymentState.REFUNDING;
+    } else if (state.isOpen()) {
+      state = PaymentState.CANCELLING;
     }
   }
 
@@ -101,6 +119,10 @@ class Payment {
 
   String getChargeId() {
     return chargeId;
+  }
+
+  String getConfirmationUrl() {
+    return confirmationUrl;
   }
 
 }

@@ -11,8 +11,13 @@ class DemoPaymentProvider implements PaymentProvider {
   }
 
   @Override
-  public boolean charge(String chargeId, String cardToken) {
-    return !cardToken.equals("declined");
+  public ChargeResult charge(String chargeId, String cardToken) {
+    return cardToken.equals("declined") ? ChargeResult.NOT_PAID : ChargeResult.PAID;
+  }
+
+  @Override
+  public ChargeResult close(String chargeId) {
+    return ChargeResult.NOT_PAID;
   }
 
   @Override

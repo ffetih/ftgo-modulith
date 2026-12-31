@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.payment;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.ffetih.ftgo.payment.ChargeResult.Outcome;
 import io.github.ffetih.ftgo.shared.Money;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -9,6 +10,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Payments with <a href="https://docs.stripe.com/api/payment_intents">Stripe</a>. Our charge is their PaymentIntent.
@@ -22,11 +24,14 @@ class StripePaymentProvider implements PaymentProvider {
 
   private final String currency;
 
+  private final String returnUrl;
+
   StripePaymentProvider(StripeProperties properties, RestClient.Builder http) {
     if (!properties.secretKey().contains("_test_")) {
       throw new IllegalArgumentException("This project is an example, it works only with a test key of Stripe");
     }
     this.currency = properties.currency();
+    this.returnUrl = properties.returnUrl();
     this.http = http
         .baseUrl(properties.baseUrl())
         .defaultHeaders(headers -> headers.setBearerAuth(properties.secretKey()))
@@ -46,26 +51,32 @@ class StripePaymentProvider implements PaymentProvider {
   }
 
   @Override
-  public boolean charge(String chargeId, String cardToken) {
-    var intent = http.get().uri("/v1/payment_intents/{id}", chargeId).retrieve().body(PaymentIntent.class);
-    if (intent.isDecided()) {
-      return intent.isPaid();
+  public ChargeResult charge(String chargeId, String cardToken) {
+    var before = get(chargeId).toResult();
+    if (before.isPresent()) {
+      return before.get();
     }
     try {
-      intent = post("/v1/payment_intents/" + chargeId + "/confirm", Map.of(
+      return post("/v1/payment_intents/" + chargeId + "/confirm", Map.of(
           "payment_method", cardToken,
-          // the consumer is not here any more, so nobody can answer the questions of the bank
-          "error_on_requires_action", "true"));
+          // Stripe adds "payment_intent" with our charge id to this address
+          "return_url", returnUrl)).requireResult();
     } catch (RestClientResponseException e) {
       if (isDeclined(e)) {
-        return false;
+        return ChargeResult.NOT_PAID;
       }
       throw e;
     }
-    if (!intent.isDecided()) {
-      throw new IllegalStateException("Payment " + chargeId + " is still " + intent.status());
+  }
+
+  @Override
+  public ChargeResult close(String chargeId) {
+    var before = get(chargeId).toResult();
+    if (before.isPresent() && before.get().outcome() != Outcome.NEEDS_CONFIRMATION) {
+      return before.get();
     }
-    return intent.isPaid();
+    // an error here can mean that the consumer was faster, then the next try finds it above
+    return post("/v1/payment_intents/" + chargeId + "/cancel", Map.of()).requireResult();
   }
 
   @Override
@@ -78,6 +89,10 @@ class StripePaymentProvider implements PaymentProvider {
         throw e;
       }
     }
+  }
+
+  private PaymentIntent get(String chargeId) {
+    return http.get().uri("/v1/payment_intents/{id}", chargeId).retrieve().body(PaymentIntent.class);
   }
 
   private PaymentIntent post(String path, Map<String, String> fields) {
@@ -101,18 +116,36 @@ class StripePaymentProvider implements PaymentProvider {
     return body == null || body.error() == null ? new StripeError(null, null) : body.error();
   }
 
-  record PaymentIntent(String id, String status, @JsonProperty("last_payment_error") StripeError lastPaymentError) {
+  record PaymentIntent(
+      String id,
+      String status,
+      @JsonProperty("last_payment_error") StripeError lastPaymentError,
+      @JsonProperty("next_action") NextAction nextAction) {
 
-    /** Without an error, "requires_payment_method" is only how it starts. */
-    boolean isDecided() {
-      return isPaid() || status.equals("canceled")
-          || status.equals("requires_payment_method") && lastPaymentError != null;
+    /** Empty when nothing has been tried yet, or when Stripe is still working on it. */
+    Optional<ChargeResult> toResult() {
+      return switch (status) {
+        case "succeeded" -> Optional.of(ChargeResult.PAID);
+        case "canceled" -> Optional.of(ChargeResult.NOT_PAID);
+        case "requires_action" -> Optional.ofNullable(nextAction)
+            .map(NextAction::redirectToUrl)
+            .map(redirect -> ChargeResult.needsConfirmation(redirect.url()));
+        // without an error, this is only how it starts
+        case "requires_payment_method" -> Optional.ofNullable(lastPaymentError).map(error -> ChargeResult.NOT_PAID);
+        default -> Optional.empty();
+      };
     }
 
-    boolean isPaid() {
-      return status.equals("succeeded");
+    ChargeResult requireResult() {
+      return toResult().orElseThrow(() -> new IllegalStateException("Payment " + id + " is still " + status));
     }
 
+  }
+
+  record NextAction(@JsonProperty("redirect_to_url") Redirect redirectToUrl) {
+  }
+
+  record Redirect(String url) {
   }
 
   record ErrorBody(StripeError error) {

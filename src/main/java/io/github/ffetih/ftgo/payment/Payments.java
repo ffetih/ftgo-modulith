@@ -30,7 +30,7 @@ public class Payments {
    */
   public void request(long reference, Money amount, String cardToken) {
     var payment = repository.save(new Payment(reference, amount, cardToken));
-    events.publishEvent(new ChargeRequested(payment.getId()));
+    events.publishEvent(ChargeRequested.of(payment));
   }
 
   /** Gives the money back, also when it is still on its way to us. */
@@ -39,8 +39,11 @@ public class Payments {
         .orElseThrow(() -> new IllegalArgumentException("There is no payment for " + reference));
     var before = payment.getState();
     payment.cancel();
-    if (before != payment.getState() && payment.getState() == PaymentState.REFUNDING) {
+    if (before == PaymentState.PAID) {
       events.publishEvent(new RefundRequested(payment.getId()));
+    } else if (before == PaymentState.NEEDS_CONFIRMATION) {
+      // close it at the provider, or the consumer could still confirm it
+      events.publishEvent(ChargeRequested.of(payment));
     }
   }
 
