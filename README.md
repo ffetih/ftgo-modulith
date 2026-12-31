@@ -24,7 +24,7 @@ database.
 `shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
 the business.
 
-`consumer`, `restaurant` and `order` are ready. The other modules are still empty.
+`payment` and `tracking` are still empty, the others are ready.
 
 | Request | What it does |
 |---|---|
@@ -39,6 +39,21 @@ the business.
 | `POST /orders/{id}/preparing` | the kitchen starts |
 | `POST /orders/{id}/ready` | the kitchen is done |
 | `POST /orders/{id}/cancel` | possible until the kitchen starts |
+| `POST /couriers` | a new courier |
+| `GET /couriers/{id}` | one courier |
+| `POST /couriers/{id}/on-duty` | starts to work, and gets the next waiting delivery |
+| `POST /couriers/{id}/off-duty` | stops to work, not possible with a delivery |
+| `GET /deliveries/{orderId}` | the delivery of one order |
+| `POST /deliveries/{orderId}/picked-up` | possible when the kitchen is done |
+| `POST /deliveries/{orderId}/delivered` | the consumer has it, the courier is free again |
+
+## How the modules talk
+
+A module calls another one directly when it needs the answer now: `order` asks `restaurant` for the prices.
+
+A module publishes an event when others may want to know, and does not care who. `order` says "accepted", and `courier`
+looks for somebody who brings it. The event is saved together with the order. When the listener fails, it gets the event
+again, about every 30 seconds.
 
 ## Start
 

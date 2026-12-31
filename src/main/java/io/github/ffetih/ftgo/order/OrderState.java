@@ -1,7 +1,7 @@
 package io.github.ffetih.ftgo.order;
 
-/** Where an order is. Only {@link Order} moves it from one state to the next. */
-enum OrderState {
+/** Where an order is. Only the order itself moves it from one state to the next. */
+public enum OrderState {
 
   /** The consumer has ordered, the restaurant has not answered yet. */
   PLACED,

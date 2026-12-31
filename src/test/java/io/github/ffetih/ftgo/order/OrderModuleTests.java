@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
+import org.springframework.modulith.test.AssertablePublishedEvents;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -122,6 +123,26 @@ class OrderModuleTests {
     assertThat(post("/orders/" + orderId + "/ready", "")).hasStatusOk();
 
     assertThat(mvc.get().uri("/orders/" + orderId)).bodyJson().extractingPath("$.state").isEqualTo("READY");
+  }
+
+  @Test
+  void tellsTheOthersWhatHappened(AssertablePublishedEvents events) {
+    var orderId = placeOrder();
+    var readyBy = Instant.now().plusSeconds(1800);
+
+    post("/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}");
+    post("/orders/" + orderId + "/cancel", "");
+
+    events.assertThat()
+        .contains(OrderAccepted.class)
+        .matching(event -> event.orderId() == Long.parseLong(orderId)
+            && event.restaurantName().equals("Ocakbasi")
+            && event.restaurantAddress().street1().equals("Istiklal 1")
+            && event.deliveryAddress().street1().equals("Bagdat 5")
+            && event.readyBy().equals(readyBy))
+        .and()
+        .contains(OrderCancelled.class)
+        .matching(event -> event.orderId() == Long.parseLong(orderId));
   }
 
   @Test

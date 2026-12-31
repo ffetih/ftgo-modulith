@@ -10,6 +10,15 @@ spring:
     hibernate:
       # Flyway creates the tables, Hibernate only checks them
       ddl-auto: validate
+  modulith:
+    events:
+      jdbc:
+        schema: events
+      # an event without a result after this time counts as failed, for example because the application was stopped
+      staleness:
+        published: 1m
+        processing: 1m
+        resubmitted: 1m
   mvc:
     problemdetails:
       enabled: true

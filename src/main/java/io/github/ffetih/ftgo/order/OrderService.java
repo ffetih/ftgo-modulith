@@ -3,6 +3,7 @@ package io.github.ffetih.ftgo.order;
 import io.github.ffetih.ftgo.consumer.Consumers;
 import io.github.ffetih.ftgo.restaurant.Restaurants;
 import io.github.ffetih.ftgo.shared.Address;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +22,14 @@ class OrderService {
 
   private final Restaurants restaurants;
 
-  OrderService(OrderRepository repository, Consumers consumers, Restaurants restaurants) {
+  private final ApplicationEventPublisher events;
+
+  OrderService(OrderRepository repository, Consumers consumers, Restaurants restaurants,
+      ApplicationEventPublisher events) {
     this.repository = repository;
     this.consumers = consumers;
     this.restaurants = restaurants;
+    this.events = events;
   }
 
   public Order place(long consumerId, long restaurantId, Address deliveryAddress, List<Item> items) {
@@ -46,7 +51,11 @@ class OrderService {
   }
 
   public Order accept(long orderId, Instant readyBy) {
-    return change(orderId, order -> order.accept(readyBy));
+    var order = change(orderId, it -> it.accept(readyBy));
+    var restaurant = restaurants.get(order.getRestaurantId());
+    events.publishEvent(new OrderAccepted(orderId, restaurant.name(), restaurant.address(),
+        order.getDeliveryAddress(), readyBy));
+    return order;
   }
 
   public Order startPreparing(long orderId) {
@@ -58,7 +67,9 @@ class OrderService {
   }
 
   public Order cancel(long orderId) {
-    return change(orderId, Order::cancel);
+    var order = change(orderId, Order::cancel);
+    events.publishEvent(new OrderCancelled(orderId));
+    return order;
   }
 
   private Order change(long orderId, Consumer<Order> action) {
