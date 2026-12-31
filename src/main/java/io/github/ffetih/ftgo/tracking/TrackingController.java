@@ -1,14 +1,19 @@
 package io.github.ffetih.ftgo.tracking;
 
+import io.github.ffetih.ftgo.order.Orders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** For an unknown order the list is empty. It can also be a new one, and its first event comes in a moment. */
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/tracking")
 class TrackingController {
@@ -17,22 +22,36 @@ class TrackingController {
 
   private final TrackingStreams streams;
 
-  TrackingController(TrackingRepository repository, TrackingStreams streams) {
+  private final Orders orders;
+
+  TrackingController(TrackingRepository repository, TrackingStreams streams, Orders orders) {
     this.repository = repository;
     this.streams = streams;
+    this.orders = orders;
   }
 
+  /** Just after the order the list can be empty, the first event comes in a moment. */
   @GetMapping("/{orderId}")
-  Tracking get(@PathVariable("orderId") long orderId) {
+  @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
+  Tracking get(@PathVariable("orderId") long orderId, Principal user) {
+    check(orderId, user);
     return repository.find(orderId);
   }
 
   @GetMapping(path = "/{orderId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-  ResponseEntity<SseEmitter> stream(@PathVariable("orderId") long orderId) {
+  @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
+  ResponseEntity<SseEmitter> stream(@PathVariable("orderId") long orderId, Principal user) {
+    check(orderId, user);
     return ResponseEntity.ok()
         // nginx would collect the messages and send them together, much too late
         .header("X-Accel-Buffering", "no")
         .body(streams.open(orderId));
+  }
+
+  private void check(long orderId, Principal user) {
+    if (!orders.isVisibleTo(orderId, user.getName())) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
   }
 
 }

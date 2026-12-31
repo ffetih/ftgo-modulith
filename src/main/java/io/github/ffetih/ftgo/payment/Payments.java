@@ -27,9 +27,10 @@ public class Payments {
    *
    * @param reference what the payment is for, the caller chooses it, and it can be used only once
    * @param cardToken stands for the card, the provider gives it to the browser, we never see the number of the card
+   * @param payerId the user who pays, only he can see this payment
    */
-  public void request(long reference, Money amount, String cardToken) {
-    var payment = repository.save(new Payment(reference, amount, cardToken));
+  public void request(long reference, Money amount, String cardToken, String payerId) {
+    var payment = repository.save(new Payment(reference, amount, cardToken, payerId));
     events.publishEvent(ChargeRequested.of(payment));
   }
 

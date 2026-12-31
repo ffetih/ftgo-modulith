@@ -30,6 +30,8 @@ class Payment {
 
   private String cardToken;
 
+  private String payerId;
+
   @Enumerated(EnumType.STRING)
   private PaymentState state;
 
@@ -44,11 +46,12 @@ class Payment {
   protected Payment() {
   }
 
-  Payment(long reference, Money amount, String cardToken) {
+  Payment(long reference, Money amount, String cardToken, String payerId) {
     this.id = UUID.randomUUID();
     this.reference = reference;
     this.amount = amount;
     this.cardToken = cardToken;
+    this.payerId = payerId;
     this.state = PaymentState.REQUESTED;
   }
 
@@ -111,6 +114,10 @@ class Payment {
 
   String getCardToken() {
     return cardToken;
+  }
+
+  String getPayerId() {
+    return payerId;
   }
 
   PaymentState getState() {

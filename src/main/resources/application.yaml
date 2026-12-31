@@ -27,11 +27,18 @@ spring:
       connect-timeout: 2s
       read-timeout: 10s
 
+server:
+  # 8080 is the door of the identity provider, and ftgo-application uses 8081 to 8089
+  port: 8094
+
 ftgo:
+  login:
+    issuer: ${FTGO_ISSUER:http://id.localtest.me:8080/realms/ftgo}
+    clients: ftgo-modulith
   stripe:
     # empty: the demo provider. Only a test key works, and it never belongs into a file.
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     base-url: https://api.stripe.com
-    return-url: http://localhost:8080/payments/return
+    return-url: http://localhost:8094/payments/return
     currency: usd

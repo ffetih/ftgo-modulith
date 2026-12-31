@@ -9,18 +9,23 @@ import io.github.ffetih.ftgo.shared.Address;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.modulith.events.FailedEventPublications;
 import org.springframework.modulith.events.ResubmissionOptions;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.Scenario;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static io.github.ffetih.ftgo.TestUsers.consumer;
+import static io.github.ffetih.ftgo.TestUsers.courier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -28,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 /** Starts only this module. The orders are not there, the test says in which state they are. */
 @ApplicationModuleTest
+@AutoConfigureMockMvc
 @Import(TestDatabase.class)
 class CourierModuleTests {
 
@@ -37,6 +43,9 @@ class CourierModuleTests {
 
   @MockitoBean
   private Orders orders;
+
+  @Autowired
+  private MockMvcTester mvc;
 
   @Autowired
   private CourierRepository couriers;
@@ -127,7 +136,7 @@ class CourierModuleTests {
     var tasks = new ArrayList<Runnable>();
     for (int i = 1; i <= 10; i++) {
       var orderId = i;
-      var courierId = couriers.save(new Courier("Courier", String.valueOf(i))).getId();
+      var courierId = couriers.save(new Courier("courier-" + i, "Courier", String.valueOf(i))).getId();
       tasks.add(() -> dispatcher.add(accepted(orderId, EARLY)));
       tasks.add(() -> dispatcher.startWork(courierId));
     }
@@ -155,8 +164,23 @@ class CourierModuleTests {
     assertThat(stateOfCourier(courierId)).isEqualTo(CourierState.OFF_DUTY);
   }
 
+  @Test
+  void showsACourierOnlyHisOwnWork() {
+    var courierId = courierOnDuty();
+    dispatcher.add(accepted(1, EARLY));
+    dispatcher.add(accepted(2, LATE));
+
+    assertThat(mvc.get().uri("/deliveries/1").with(courier("can"))).hasStatusOk();
+    assertThat(mvc.get().uri("/deliveries/1").with(courier("another"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.post().uri("/deliveries/1/delivered").with(courier("another"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/deliveries/2").with(courier("can"))).as("waits").hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.post().uri("/couriers/" + courierId + "/off-duty").with(courier("another")))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/couriers/" + courierId).with(consumer("can"))).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
   private long courierOnDuty() {
-    var id = couriers.save(new Courier("Can", "Demir")).getId();
+    var id = couriers.save(new Courier("can", "Can", "Demir")).getId();
     dispatcher.startWork(id);
     return id;
   }

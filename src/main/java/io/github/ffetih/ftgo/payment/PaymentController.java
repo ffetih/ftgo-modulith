@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.payment;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/payments")
@@ -23,18 +25,24 @@ class PaymentController {
   }
 
   @GetMapping("/{reference}")
-  ResponseEntity<PaymentResponse> get(@PathVariable("reference") long reference) {
-    return ResponseEntity.of(repository.findByReference(reference).map(PaymentResponse::of));
+  @PreAuthorize("hasRole('consumer')")
+  ResponseEntity<PaymentResponse> get(@PathVariable("reference") long reference, Principal user) {
+    return ResponseEntity.of(repository.findByReference(reference)
+        .filter(payment -> payment.getPayerId().equals(user.getName()))
+        .map(PaymentResponse::of));
   }
 
   /**
-   * The bank sends the browser of the consumer here. Anybody can open this address, so it proves nothing. It is only a
-   * good moment to ask the provider, and the answer comes a moment later.
+   * The bank sends the browser of the consumer here. Anybody can open this address, so it proves nothing and tells
+   * little. It is only a good moment to ask the provider, and the answer comes a moment later.
    */
   @GetMapping("/return")
-  ResponseEntity<PaymentResponse> comeBack(@RequestParam("payment_intent") String chargeId) {
+  ResponseEntity<Answer> comeBack(@RequestParam("payment_intent") String chargeId) {
     results.askAgain(chargeId);
-    return ResponseEntity.of(repository.findByChargeId(chargeId).map(PaymentResponse::of));
+    return ResponseEntity.of(repository.findByChargeId(chargeId).map(payment -> new Answer(payment.getState())));
+  }
+
+  record Answer(PaymentState state) {
   }
 
   record PaymentResponse(long reference, PaymentState state, BigDecimal amount, String confirmationUrl) {

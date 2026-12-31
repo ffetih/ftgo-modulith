@@ -54,7 +54,7 @@ class PaymentModuleTests {
   void tellsThatTheMoneyIsThere(Scenario scenario) {
     when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
 
-    scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
+    scenario.stimulate(() -> payments.request(1, AMOUNT, "card", "ada"))
         .andWaitForEventOfType(PaymentReceived.class)
         .toArriveAndVerify(event -> assertThat(event.reference()).isEqualTo(1));
     // the event is there a moment before the commit
@@ -65,7 +65,7 @@ class PaymentModuleTests {
   void tellsThatTheCardIsDeclined(Scenario scenario) {
     when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.NOT_PAID);
 
-    scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
+    scenario.stimulate(() -> payments.request(1, AMOUNT, "card", "ada"))
         .andWaitForEventOfType(PaymentDeclined.class)
         .toArriveAndVerify(event -> assertThat(event.reference()).isEqualTo(1));
     waitForState(PaymentState.DECLINED);
@@ -75,7 +75,7 @@ class PaymentModuleTests {
   void asksForTheSameChargeAgainWhenTheAnswerIsLost() {
     when(provider.charge("pi_1", "card")).thenThrow(new IllegalStateException("timeout")).thenReturn(ChargeResult.PAID);
 
-    payments.request(1, AMOUNT, "card");
+    payments.request(1, AMOUNT, "card", "ada");
     await().untilAsserted(() -> {
       failedEvents.resubmit(ResubmissionOptions.defaults());
       assertThat(stateOf(1)).isEqualTo(PaymentState.PAID);
@@ -88,7 +88,7 @@ class PaymentModuleTests {
   @Test
   void givesTheMoneyBackOnlyOnce() {
     when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
-    payments.request(1, AMOUNT, "card");
+    payments.request(1, AMOUNT, "card", "ada");
     waitForState(PaymentState.PAID);
 
     payments.cancel(1);
@@ -109,7 +109,7 @@ class PaymentModuleTests {
       return ChargeResult.PAID;
     });
 
-    payments.request(1, AMOUNT, "card");
+    payments.request(1, AMOUNT, "card", "ada");
     assertThat(asked.await(10, TimeUnit.SECONDS)).isTrue();
     // the provider is still thinking
     payments.cancel(1);
@@ -124,7 +124,7 @@ class PaymentModuleTests {
   @Test
   void givesNothingBackWhenTheCardWasDeclined() {
     when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.NOT_PAID);
-    payments.request(1, AMOUNT, "card");
+    payments.request(1, AMOUNT, "card", "ada");
     waitForState(PaymentState.DECLINED);
 
     payments.cancel(1);

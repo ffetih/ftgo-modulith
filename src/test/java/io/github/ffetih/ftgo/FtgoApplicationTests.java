@@ -10,9 +10,13 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
 
+import static io.github.ffetih.ftgo.TestUsers.consumer;
+import static io.github.ffetih.ftgo.TestUsers.courier;
+import static io.github.ffetih.ftgo.TestUsers.restaurant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -40,56 +44,57 @@ class FtgoApplicationTests {
 
   @Test
   void bringsAnOrderToTheConsumer() {
-    var consumer = create("/consumers", """
+    create(consumer("ada"), "/consumers", """
         {"firstName": "Ada", "lastName": "Yilmaz"}""");
-    var restaurant = create("/restaurants", """
+    var restaurant = create(restaurant("ocakbasi"), "/restaurants", """
         {
           "name": "Ocakbasi",
           "address": {"street1": "Istiklal 1", "city": "Istanbul", "zip": "34430"},
           "menu": [{"id": "1", "name": "Lentil soup", "price": 4.50}]
         }""");
-    var courier = create("/couriers", """
+    var courier = create(courier("can"), "/couriers", """
         {"firstName": "Can", "lastName": "Demir"}""");
-    assertThat(post(courier + "/on-duty", "")).hasStatusOk();
+    assertThat(post(courier("can"), courier + "/on-duty", "")).hasStatusOk();
 
-    var order = create("/orders", """
+    var order = create(consumer("ada"), "/orders", """
         {
-          "consumerId": %s,
           "restaurantId": %s,
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "zip": "34710"},
           "items": [{"menuItemId": "1", "quantity": 2}],
           "cardToken": "any card"
-        }""".formatted(id(consumer), id(restaurant)));
+        }""".formatted(id(restaurant)));
     var delivery = "/deliveries/" + id(order);
-    await().untilAsserted(() -> assertThat(mvc.get().uri(order))
+    await().untilAsserted(() -> assertThat(mvc.get().uri(order).with(consumer("ada")))
         .bodyJson().extractingPath("$.state").isEqualTo("PLACED"));
-    assertThat(post(order + "/accept", "{\"readyBy\": \"" + Instant.now().plusSeconds(1800) + "\"}")).hasStatusOk();
+    var readyBy = Instant.now().plusSeconds(1800);
+    assertThat(post(restaurant("ocakbasi"), order + "/accept", "{\"readyBy\": \"" + readyBy + "\"}")).hasStatusOk();
 
     // the courier module hears about it a moment later
-    await().untilAsserted(() -> assertThat(mvc.get().uri(delivery)).hasStatusOk()
+    await().untilAsserted(() -> assertThat(mvc.get().uri(delivery).with(courier("can"))).hasStatusOk()
         .bodyJson().extractingPath("$.state").isEqualTo("ASSIGNED"));
 
-    assertThat(post(delivery + "/picked-up", "")).as("before the kitchen is done").hasStatus(HttpStatus.CONFLICT);
-    assertThat(post(order + "/preparing", "")).hasStatusOk();
-    assertThat(post(order + "/ready", "")).hasStatusOk();
-    assertThat(post(delivery + "/picked-up", "")).hasStatusOk();
-    assertThat(post(delivery + "/delivered", "")).hasStatusOk();
+    assertThat(post(courier("can"), delivery + "/picked-up", ""))
+        .as("before the kitchen is done").hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(restaurant("ocakbasi"), order + "/preparing", "")).hasStatusOk();
+    assertThat(post(restaurant("ocakbasi"), order + "/ready", "")).hasStatusOk();
+    assertThat(post(courier("can"), delivery + "/picked-up", "")).hasStatusOk();
+    assertThat(post(courier("can"), delivery + "/delivered", "")).hasStatusOk();
 
-    assertThat(mvc.get().uri(courier)).bodyJson().extractingPath("$.state").isEqualTo("FREE");
+    assertThat(mvc.get().uri(courier).with(courier("can"))).bodyJson().extractingPath("$.state").isEqualTo("FREE");
     // every module has told its part of the story
-    await().untilAsserted(() -> assertThat(mvc.get().uri("/tracking/" + id(order)))
+    await().untilAsserted(() -> assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("ada")))
         .bodyJson().extractingPath("$.steps[*].step").asArray().containsExactly(
             "RECEIVED", "PAID", "ACCEPTED", "COURIER_FOUND", "PREPARING", "READY", "ON_THE_WAY", "DELIVERED"));
   }
 
-  private String create(String uri, String body) {
-    var created = post(uri, body);
+  private String create(RequestPostProcessor user, String uri, String body) {
+    var created = post(user, uri, body);
     assertThat(created).hasStatus(HttpStatus.CREATED);
     return created.getResponse().getHeader("Location");
   }
 
-  private MvcTestResult post(String uri, String body) {
-    return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+  private MvcTestResult post(RequestPostProcessor user, String uri, String body) {
+    return mvc.post().uri(uri).with(user).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
   }
 
   private static String id(String location) {

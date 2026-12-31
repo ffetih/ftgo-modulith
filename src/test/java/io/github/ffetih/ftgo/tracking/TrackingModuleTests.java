@@ -1,11 +1,14 @@
 package io.github.ffetih.ftgo.tracking;
 
+import io.github.ffetih.ftgo.FakeIdentityProvider;
 import io.github.ffetih.ftgo.TestDatabase;
 import io.github.ffetih.ftgo.courier.DeliveryArrived;
 import io.github.ffetih.ftgo.order.OrderCancelled;
 import io.github.ffetih.ftgo.order.OrderReceived;
+import io.github.ffetih.ftgo.order.Orders;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
@@ -29,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.when;
 
 /** Starts only this module. The test says what the other modules would say. */
 @ApplicationModuleTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -37,7 +44,12 @@ class TrackingModuleTests {
 
   private static final Instant START = Instant.parse("2027-01-01T18:00:00Z");
 
+  private static final FakeIdentityProvider ISSUER = FakeIdentityProvider.start(0);
+
   private final HttpClient http = HttpClient.newHttpClient();
+
+  @MockitoBean
+  private Orders orders;
 
   @LocalServerPort
   private int port;
@@ -54,8 +66,19 @@ class TrackingModuleTests {
   @Autowired
   private TransactionTemplate transaction;
 
+  @DynamicPropertySource
+  static void useTheFake(DynamicPropertyRegistry registry) {
+    registry.add("ftgo.login.issuer", ISSUER::issuer);
+  }
+
+  @AfterAll
+  static void stop() {
+    ISSUER.close();
+  }
+
   @BeforeEach
   void startWithNothing() {
+    when(orders.isVisibleTo(1, "ada")).thenReturn(true);
     jdbc.sql("delete from tracking.steps").update();
   }
 
@@ -124,12 +147,26 @@ class TrackingModuleTests {
     assertThat(pictures.getFirst()).contains("Ocakbasi", "DELIVERED");
   }
 
+  @Test
+  void tellsNothingToOthers() throws Exception {
+    for (var path : List.of("/tracking/1", "/tracking/1/stream")) {
+      assertThat(http.send(request(path, "somebody else"), HttpResponse.BodyHandlers.discarding()).statusCode())
+          .as(path)
+          .isEqualTo(404);
+    }
+  }
+
   private CompletableFuture<Void> listen(long orderId, List<String> pictures) {
-    var uri = URI.create("http://localhost:" + port + "/tracking/" + orderId + "/stream");
-    return http.sendAsync(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofLines())
+    return http.sendAsync(request("/tracking/" + orderId + "/stream", "ada"), HttpResponse.BodyHandlers.ofLines())
         .thenAcceptAsync(response -> response.body()
             .filter(line -> line.startsWith("data:"))
             .forEach(pictures::add));
+  }
+
+  private HttpRequest request(String path, String userId) {
+    return HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        .header("Authorization", "Bearer " + ISSUER.token("consumer", userId))
+        .build();
   }
 
   private void publish(Object event) {

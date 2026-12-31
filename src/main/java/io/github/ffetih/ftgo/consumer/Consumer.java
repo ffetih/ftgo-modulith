@@ -21,6 +21,8 @@ class Consumer {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
+  private String userId;
+
   private String firstName;
 
   private String lastName;
@@ -32,7 +34,8 @@ class Consumer {
   protected Consumer() {
   }
 
-  Consumer(String firstName, String lastName) {
+  Consumer(String userId, String firstName, String lastName) {
+    this.userId = userId;
     this.firstName = firstName;
     this.lastName = lastName;
     this.orderLimit = FIRST_LIMIT;
@@ -46,6 +49,10 @@ class Consumer {
 
   Long getId() {
     return id;
+  }
+
+  String getUserId() {
+    return userId;
   }
 
   String getFirstName() {

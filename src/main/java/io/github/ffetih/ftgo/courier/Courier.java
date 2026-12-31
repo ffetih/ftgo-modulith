@@ -18,6 +18,8 @@ class Courier {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
+  private String userId;
+
   private String firstName;
 
   private String lastName;
@@ -31,10 +33,15 @@ class Courier {
   protected Courier() {
   }
 
-  Courier(String firstName, String lastName) {
+  Courier(String userId, String firstName, String lastName) {
+    this.userId = userId;
     this.firstName = firstName;
     this.lastName = lastName;
     this.state = CourierState.OFF_DUTY;
+  }
+
+  boolean isUser(String userId) {
+    return this.userId.equals(userId);
   }
 
   void startWork(Instant now) {

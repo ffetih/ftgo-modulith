@@ -21,4 +21,9 @@ public class Restaurants {
         .toDetails();
   }
 
+  /** Is this the user who runs the restaurant? */
+  public boolean isManager(long restaurantId, String userId) {
+    return repository.findById(restaurantId).filter(restaurant -> restaurant.isManagedBy(userId)).isPresent();
+  }
+
 }

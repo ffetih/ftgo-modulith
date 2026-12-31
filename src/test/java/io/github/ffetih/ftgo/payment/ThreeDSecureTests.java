@@ -151,7 +151,7 @@ class ThreeDSecureTests {
   }
 
   private Payment paymentThatWaits(String card) {
-    payments.request(1, Money.of("21.50"), card);
+    payments.request(1, Money.of("21.50"), card, "ada");
     waitForState(PaymentState.NEEDS_CONFIRMATION);
     return repository.findByReference(1).orElseThrow();
   }

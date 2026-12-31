@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 
@@ -35,45 +37,50 @@ class OrderController {
   }
 
   @PostMapping
-  ResponseEntity<OrderResponse> place(@Valid @RequestBody NewOrder request) {
+  @PreAuthorize("hasRole('consumer')")
+  ResponseEntity<OrderResponse> place(@Valid @RequestBody NewOrder request, Principal user) {
     if (request.items().stream().map(NewItem::menuItemId).distinct().count() < request.items().size()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The same item is twice in the order");
     }
     var items = request.items().stream()
         .map(item -> new OrderService.Item(item.menuItemId(), item.quantity()))
         .toList();
-    var order = service.place(request.consumerId(), request.restaurantId(), request.deliveryAddress(), items,
+    var order = service.place(user.getName(), request.restaurantId(), request.deliveryAddress(), items,
         request.cardToken());
     return ResponseEntity.created(URI.create("/orders/" + order.getId())).body(OrderResponse.of(order));
   }
 
   @GetMapping("/{id}")
-  OrderResponse get(@PathVariable("id") long id) {
-    return OrderResponse.of(service.get(id));
+  @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
+  OrderResponse get(@PathVariable("id") long id, Principal user) {
+    return OrderResponse.of(service.get(id, user.getName()));
   }
 
   @PostMapping("/{id}/accept")
-  OrderResponse accept(@PathVariable("id") long id, @Valid @RequestBody Acceptance request) {
-    return OrderResponse.of(service.accept(id, request.readyBy()));
+  @PreAuthorize("hasRole('restaurant')")
+  OrderResponse accept(@PathVariable("id") long id, @Valid @RequestBody Acceptance request, Principal user) {
+    return OrderResponse.of(service.accept(id, request.readyBy(), user.getName()));
   }
 
   @PostMapping("/{id}/preparing")
-  OrderResponse startPreparing(@PathVariable("id") long id) {
-    return OrderResponse.of(service.startPreparing(id));
+  @PreAuthorize("hasRole('restaurant')")
+  OrderResponse startPreparing(@PathVariable("id") long id, Principal user) {
+    return OrderResponse.of(service.startPreparing(id, user.getName()));
   }
 
   @PostMapping("/{id}/ready")
-  OrderResponse finishPreparing(@PathVariable("id") long id) {
-    return OrderResponse.of(service.finishPreparing(id));
+  @PreAuthorize("hasRole('restaurant')")
+  OrderResponse finishPreparing(@PathVariable("id") long id, Principal user) {
+    return OrderResponse.of(service.finishPreparing(id, user.getName()));
   }
 
   @PostMapping("/{id}/cancel")
-  OrderResponse cancel(@PathVariable("id") long id) {
-    return OrderResponse.of(service.cancel(id));
+  @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
+  OrderResponse cancel(@PathVariable("id") long id, Principal user) {
+    return OrderResponse.of(service.cancel(id, user.getName()));
   }
 
   record NewOrder(
-      @NotNull Long consumerId,
       @NotNull Long restaurantId,
       @NotNull @Valid Address deliveryAddress,
       @NotEmpty List<@NotNull @Valid NewItem> items,

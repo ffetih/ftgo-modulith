@@ -11,6 +11,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -35,20 +37,25 @@ class RestaurantController {
   }
 
   @PostMapping
-  ResponseEntity<RestaurantResponse> create(@Valid @RequestBody NewRestaurant request) {
-    var restaurant = new Restaurant(request.name(), request.address(), toMenu(request.menu()));
+  @PreAuthorize("hasRole('restaurant')")
+  ResponseEntity<RestaurantResponse> create(@Valid @RequestBody NewRestaurant request, Principal user) {
+    var restaurant = new Restaurant(user.getName(), request.name(), request.address(), toMenu(request.menu()));
     var saved = repository.save(restaurant).toDetails();
     return ResponseEntity.created(URI.create("/restaurants/" + saved.id())).body(RestaurantResponse.of(saved));
   }
 
+  /** Open for everybody, a menu is no secret. */
   @GetMapping("/{id}")
   ResponseEntity<RestaurantResponse> get(@PathVariable("id") long id) {
     return ResponseEntity.of(repository.findById(id).map(Restaurant::toDetails).map(RestaurantResponse::of));
   }
 
   @PutMapping("/{id}/menu")
-  RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request) {
-    var restaurant = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  @PreAuthorize("hasRole('restaurant')")
+  RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request, Principal user) {
+    var restaurant = repository.findById(id)
+        .filter(it -> it.isManagedBy(user.getName()))
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     restaurant.replaceMenu(toMenu(request.menu()));
     repository.save(restaurant);
     return RestaurantResponse.of(restaurant.toDetails());

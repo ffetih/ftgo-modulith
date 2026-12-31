@@ -11,9 +11,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.List;
 
+import static io.github.ffetih.ftgo.TestUsers.consumer;
+import static io.github.ffetih.ftgo.TestUsers.restaurant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -29,6 +32,8 @@ class RestaurantModuleTests {
 
   private static final MenuItem ADANA_KEBAB = new MenuItem("2", "Adana kebab", Money.of("12.50"));
 
+  private static final RequestPostProcessor OWNER = restaurant("owner");
+
   @Autowired
   private MockMvcTester mvc;
 
@@ -40,7 +45,7 @@ class RestaurantModuleTests {
 
   @Test
   void createsARestaurantAndReadsItBack() {
-    var created = mvc.post().uri("/restaurants").contentType(MediaType.APPLICATION_JSON)
+    var created = mvc.post().uri("/restaurants").with(OWNER).contentType(MediaType.APPLICATION_JSON)
         .content("""
             {
               "name": "Ocakbasi",
@@ -73,7 +78,7 @@ class RestaurantModuleTests {
     var before = restaurants.get(id);
 
     // item 1 gets a new price, item 2 goes, item 3 is new
-    assertThat(mvc.put().uri("/restaurants/{id}/menu", id).contentType(MediaType.APPLICATION_JSON)
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", id).with(OWNER).contentType(MediaType.APPLICATION_JSON)
         .content("""
             {"menu": [
               {"id": "1", "name": "Lentil soup", "price": 5.00},
@@ -89,8 +94,25 @@ class RestaurantModuleTests {
   }
 
   @Test
+  void letsOnlyTheOwnerChangeTheMenu() {
+    long id = saveRestaurant();
+    var menu = """
+        {"menu": [{"id": "1", "name": "Lentil soup", "price": 0.01}]}""";
+
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", id).with(restaurant("rival"))
+        .contentType(MediaType.APPLICATION_JSON).content(menu)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", id).with(consumer("owner"))
+        .contentType(MediaType.APPLICATION_JSON).content(menu)).hasStatus(HttpStatus.FORBIDDEN);
+
+    assertThat(restaurants.get(id).item("1")).isEqualTo(LENTIL_SOUP);
+    assertThat(restaurants.isManager(id, "owner")).isTrue();
+    assertThat(restaurants.isManager(id, "rival")).isFalse();
+  }
+
+  @Test
   void refusesAMenuWithTheSameIdTwice() {
-    assertThat(mvc.put().uri("/restaurants/{id}/menu", saveRestaurant()).contentType(MediaType.APPLICATION_JSON)
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", saveRestaurant()).with(OWNER)
+        .contentType(MediaType.APPLICATION_JSON)
         .content("""
             {"menu": [
               {"id": "1", "name": "Lentil soup", "price": 5.00},
@@ -103,7 +125,7 @@ class RestaurantModuleTests {
   void refusesAWrongPrice() {
     long id = saveRestaurant();
     for (var price : List.of("-1", "0.001", "null")) {
-      assertThat(mvc.put().uri("/restaurants/{id}/menu", id).contentType(MediaType.APPLICATION_JSON)
+      assertThat(mvc.put().uri("/restaurants/{id}/menu", id).with(OWNER).contentType(MediaType.APPLICATION_JSON)
           .content("""
               {"menu": [{"id": "1", "name": "Lentil soup", "price": %s}]}""".formatted(price)))
           .as("price %s", price)
@@ -126,7 +148,8 @@ class RestaurantModuleTests {
   }
 
   private long saveRestaurant() {
-    return repository.save(new Restaurant("Ocakbasi", ADDRESS, List.of(LENTIL_SOUP, ADANA_KEBAB))).toDetails().id();
+    return repository.save(new Restaurant("owner", "Ocakbasi", ADDRESS, List.of(LENTIL_SOUP, ADANA_KEBAB)))
+        .toDetails().id();
   }
 
 }

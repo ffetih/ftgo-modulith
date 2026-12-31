@@ -3,16 +3,21 @@ package io.github.ffetih.ftgo.consumer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/consumers")
@@ -24,15 +29,24 @@ class ConsumerController {
     this.repository = repository;
   }
 
+  /** The name comes from the request, but who it is comes from the token. */
   @PostMapping
-  ResponseEntity<ConsumerResponse> create(@Valid @RequestBody NewConsumer request) {
-    var consumer = repository.save(new Consumer(request.firstName(), request.lastName()));
-    return ResponseEntity.created(URI.create("/consumers/" + consumer.getId())).body(ConsumerResponse.of(consumer));
+  @PreAuthorize("hasRole('consumer')")
+  ResponseEntity<ConsumerResponse> create(@Valid @RequestBody NewConsumer request, Principal user) {
+    try {
+      var consumer = repository.save(new Consumer(user.getName(), request.firstName(), request.lastName()));
+      return ResponseEntity.created(URI.create("/consumers/" + consumer.getId())).body(ConsumerResponse.of(consumer));
+    } catch (DataIntegrityViolationException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "You are already a consumer");
+    }
   }
 
   @GetMapping("/{id}")
-  ResponseEntity<ConsumerResponse> get(@PathVariable("id") long id) {
-    return ResponseEntity.of(repository.findById(id).map(ConsumerResponse::of));
+  @PreAuthorize("hasRole('consumer')")
+  ResponseEntity<ConsumerResponse> get(@PathVariable("id") long id, Principal user) {
+    return ResponseEntity.of(repository.findById(id)
+        .filter(consumer -> consumer.getUserId().equals(user.getName()))
+        .map(ConsumerResponse::of));
   }
 
   record NewConsumer(@NotBlank @Size(max = 100) String firstName, @NotBlank @Size(max = 100) String lastName) {

@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import static io.github.ffetih.ftgo.TestUsers.consumer;
+import static io.github.ffetih.ftgo.TestUsers.courier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,13 +34,13 @@ class ConsumerModuleTests {
 
   @Test
   void createsAConsumerAndReadsItBack() {
-    var created = mvc.post().uri("/consumers").contentType(MediaType.APPLICATION_JSON)
+    var created = mvc.post().uri("/consumers").with(consumer("ada")).contentType(MediaType.APPLICATION_JSON)
         .content("""
             {"firstName": "Ada", "lastName": "Yilmaz"}""")
         .exchange();
 
     assertThat(created).hasStatus(HttpStatus.CREATED);
-    assertThat(mvc.get().uri(created.getResponse().getHeader("Location")))
+    assertThat(mvc.get().uri(created.getResponse().getHeader("Location")).with(consumer("ada")))
         .hasStatusOk()
         .bodyJson()
         .isLenientlyEqualTo("""
@@ -47,7 +49,7 @@ class ConsumerModuleTests {
 
   @Test
   void refusesAConsumerWithoutAName() {
-    assertThat(mvc.post().uri("/consumers").contentType(MediaType.APPLICATION_JSON)
+    assertThat(mvc.post().uri("/consumers").with(consumer("ada")).contentType(MediaType.APPLICATION_JSON)
         .content("""
             {"firstName": " ", "lastName": "Yilmaz"}"""))
         .hasStatus(HttpStatus.BAD_REQUEST);
@@ -55,12 +57,31 @@ class ConsumerModuleTests {
 
   @Test
   void doesNotFindAnUnknownConsumer() {
-    assertThat(mvc.get().uri("/consumers/999999")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/consumers/999999").with(consumer("ada"))).hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void showsAConsumerOnlyToHimself() {
+    var id = repository.save(new Consumer("mehmet", "Mehmet", "Kaya")).getId();
+
+    assertThat(mvc.get().uri("/consumers/" + id).with(consumer("mehmet"))).hasStatusOk();
+    assertThat(mvc.get().uri("/consumers/" + id).with(consumer("ada"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/consumers/" + id).with(courier("mehmet"))).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
+  @Test
+  void makesOnlyOneConsumerForOneUser() {
+    repository.save(new Consumer("elif", "Elif", "Demir"));
+
+    assertThat(mvc.post().uri("/consumers").with(consumer("elif")).contentType(MediaType.APPLICATION_JSON)
+        .content("""
+            {"firstName": "Elif", "lastName": "Demir"}"""))
+        .hasStatus(HttpStatus.CONFLICT);
   }
 
   @Test
   void allowsAnOrderUpToTheLimit() {
-    long id = repository.save(new Consumer("Ada", "Yilmaz")).getId();
+    long id = repository.save(new Consumer("ayse", "Ayse", "Yilmaz")).getId();
 
     assertThatCode(() -> consumers.checkOrder(id, Money.of("500.00"))).doesNotThrowAnyException();
     assertThatThrownBy(() -> consumers.checkOrder(id, Money.of("500.01")))

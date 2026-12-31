@@ -23,6 +23,8 @@ class Restaurant {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
+  private String managerId;
+
   private String name;
 
   @Embedded
@@ -36,10 +38,15 @@ class Restaurant {
   protected Restaurant() {
   }
 
-  Restaurant(String name, Address address, List<MenuItem> menu) {
+  Restaurant(String managerId, String name, Address address, List<MenuItem> menu) {
+    this.managerId = managerId;
     this.name = name;
     this.address = address;
     this.menu.addAll(menu);
+  }
+
+  boolean isManagedBy(String userId) {
+    return managerId.equals(userId);
   }
 
   void replaceMenu(List<MenuItem> newMenu) {

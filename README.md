@@ -24,29 +24,42 @@ database.
 `shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
 the business.
 
-| Request | What it does |
-|---|---|
-| `POST /consumers` | a new consumer |
-| `GET /consumers/{id}` | one consumer |
-| `POST /restaurants` | a new restaurant with its menu |
-| `GET /restaurants/{id}` | one restaurant with its menu |
-| `PUT /restaurants/{id}/menu` | a new menu in place of the old one |
-| `POST /orders` | a new order, with the prices of the menu |
-| `GET /orders/{id}` | one order |
-| `GET /payments/{orderId}` | the payment of one order |
-| `POST /orders/{id}/accept` | the restaurant takes it, and says when it will be ready |
-| `POST /orders/{id}/preparing` | the kitchen starts |
-| `POST /orders/{id}/ready` | the kitchen is done |
-| `POST /orders/{id}/cancel` | possible until the kitchen starts, the money goes back |
-| `POST /couriers` | a new courier |
-| `GET /couriers/{id}` | one courier |
-| `POST /couriers/{id}/on-duty` | starts to work, and gets the next waiting delivery |
-| `POST /couriers/{id}/off-duty` | stops to work, not possible with a delivery |
-| `GET /deliveries/{orderId}` | the delivery of one order |
-| `POST /deliveries/{orderId}/picked-up` | possible when the kitchen is done |
-| `POST /deliveries/{orderId}/delivered` | the consumer has it, the courier is free again |
-| `GET /tracking/{orderId}` | all that has happened with one order |
-| `GET /tracking/{orderId}/stream` | the same, and again after every change (server-sent events) |
+| Request | Who | What it does |
+|---|---|---|
+| `POST /consumers` | consumer | becomes a consumer |
+| `GET /consumers/{id}` | the same consumer | |
+| `POST /restaurants` | restaurant | a new restaurant with its menu |
+| `GET /restaurants/{id}` | everybody | one restaurant with its menu |
+| `PUT /restaurants/{id}/menu` | its owner | a new menu in place of the old one |
+| `POST /orders` | consumer | a new order, with the prices of the menu |
+| `GET /orders/{id}` | its consumer, its restaurant | |
+| `GET /payments/{orderId}` | who pays | |
+| `POST /orders/{id}/accept` | its restaurant | takes it, and says when it will be ready |
+| `POST /orders/{id}/preparing` | its restaurant | the kitchen starts |
+| `POST /orders/{id}/ready` | its restaurant | the kitchen is done |
+| `POST /orders/{id}/cancel` | its consumer, its restaurant | until the kitchen starts, the money goes back |
+| `POST /couriers` | courier | becomes a courier |
+| `GET /couriers/{id}` | the same courier | |
+| `POST /couriers/{id}/on-duty` | the same courier | starts to work, and gets the next waiting delivery |
+| `POST /couriers/{id}/off-duty` | the same courier | stops to work, not possible with a delivery |
+| `GET /deliveries/{orderId}` | its courier | |
+| `POST /deliveries/{orderId}/picked-up` | its courier | possible when the kitchen is done |
+| `POST /deliveries/{orderId}/delivered` | its courier | the consumer has it, the courier is free again |
+| `GET /tracking/{orderId}` | consumer and restaurant of the order | all that has happened with it |
+| `GET /tracking/{orderId}/stream` | the same | and again after every change (server-sent events) |
+
+## Who may do what
+
+Every request needs a token of an OpenID Connect provider. We know only the address of the issuer, and three things
+decide:
+
+1. **The token**: is it from our issuer, for our client, and still good? `SecurityConfiguration` checks it for all.
+2. **The role**: `consumer`, `restaurant` or `courier`. It stands next to every endpoint, and a test finds one without it.
+3. **The owner**: is this my order? Only the module knows this. Somebody else's order is `404` and not `403`, so nobody
+   learns which numbers exist.
+
+The issuer is a tenant of [identity-provider](https://github.com/ffetih/identity-provider), which manages the users and
+their roles.
 
 ## How the modules talk
 
@@ -85,17 +98,18 @@ There are three providers:
 
 `mvn spring-boot:test-run` also starts its own PostgreSQL, and has a page of a fake bank. A live key of Stripe is refused.
 
-For the webhooks of the real Stripe, run `stripe listen --all-snapshot --forward-to localhost:8080/payments/webhooks/stripe`
+For the webhooks of the real Stripe, run `stripe listen --all-snapshot --forward-to localhost:8094/payments/webhooks/stripe`
 and start the application with the secret that it prints, as `STRIPE_WEBHOOK_SECRET`. It also works without webhooks.
 
 ## Live tracking
 
-Open `http://localhost:8080/track.html?order=1`. The page changes by itself, from the payment to the door.
+Open `http://localhost:8094/track.html?order=1`. The page changes by itself, from the payment to the door.
 
 `tracking` only listens to the events of `order`, `payment` and `courier`, and none of them knows about it. It always
 sends the whole story of an order and not only the news, so a browser that was away for a moment misses nothing.
 
-There is no login in this example yet. Everybody can see every order.
+The page does not work with the login yet, because a browser cannot send a token with server-sent events. The stream works
+with `curl -N`.
 
 ## License
 

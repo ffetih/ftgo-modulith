@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Every method is one transaction, also over the modules that it asks. */
 @Service
@@ -36,7 +36,8 @@ class OrderService {
     this.events = events;
   }
 
-  public Order place(long consumerId, long restaurantId, Address deliveryAddress, List<Item> items, String cardToken) {
+  public Order place(String userId, long restaurantId, Address deliveryAddress, List<Item> items, String cardToken) {
+    var consumerId = consumers.idOf(userId);
     var restaurant = restaurants.get(restaurantId);
     // the price comes from the menu, never from the request
     var lines = items.stream().map(item -> {
@@ -47,62 +48,76 @@ class OrderService {
     var order = new Order(consumerId, restaurantId, deliveryAddress, lines, Instant.now());
     consumers.checkOrder(consumerId, order.getTotal());
     repository.save(order);
-    payments.request(order.getId(), order.getTotal(), cardToken);
+    payments.request(order.getId(), order.getTotal(), cardToken, userId);
     events.publishEvent(new OrderReceived(order.getId(), restaurant.name(), order.getPlacedAt()));
     return order;
   }
 
   @Transactional(readOnly = true)
-  public Order get(long orderId) {
-    return repository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+  public Order get(long orderId, String userId) {
+    return find(orderId, order -> isConsumer(order, userId) || isRestaurant(order, userId));
   }
 
   /** Comes too late when the order is already cancelled. Then the payment module gives the money back. */
   public void paymentReceived(long orderId) {
-    var order = get(orderId);
+    var order = find(orderId, any -> true);
     if (order.getState() == OrderState.AWAITING_PAYMENT) {
       order.paid();
     }
   }
 
   public void paymentDeclined(long orderId) {
-    var order = get(orderId);
+    var order = find(orderId, any -> true);
     if (order.getState() == OrderState.AWAITING_PAYMENT) {
       order.paymentDeclined();
     }
   }
 
-  public Order accept(long orderId, Instant readyBy) {
-    var order = change(orderId, it -> it.accept(readyBy));
+  public Order accept(long orderId, Instant readyBy, String userId) {
+    var order = find(orderId, it -> isRestaurant(it, userId));
+    order.accept(readyBy);
     var restaurant = restaurants.get(order.getRestaurantId());
     events.publishEvent(new OrderAccepted(orderId, restaurant.name(), restaurant.address(),
         order.getDeliveryAddress(), readyBy, Instant.now()));
     return order;
   }
 
-  public Order startPreparing(long orderId) {
-    var order = change(orderId, Order::startPreparing);
+  public Order startPreparing(long orderId, String userId) {
+    var order = find(orderId, it -> isRestaurant(it, userId));
+    order.startPreparing();
     events.publishEvent(new OrderPreparationStarted(orderId, Instant.now()));
     return order;
   }
 
-  public Order finishPreparing(long orderId) {
-    var order = change(orderId, Order::finishPreparing);
+  public Order finishPreparing(long orderId, String userId) {
+    var order = find(orderId, it -> isRestaurant(it, userId));
+    order.finishPreparing();
     events.publishEvent(new OrderReady(orderId, Instant.now()));
     return order;
   }
 
-  public Order cancel(long orderId) {
-    var order = change(orderId, Order::cancel);
+  /** The consumer does not want it any more, or the restaurant cannot make it. */
+  public Order cancel(long orderId, String userId) {
+    var order = get(orderId, userId);
+    order.cancel();
     payments.cancel(orderId);
     events.publishEvent(new OrderCancelled(orderId, Instant.now()));
     return order;
   }
 
-  private Order change(long orderId, Consumer<Order> action) {
-    var order = get(orderId);
-    action.accept(order);
-    return order;
+  /** Somebody else's order is "not found" and not "forbidden", so nobody learns which numbers exist. */
+  private Order find(long orderId, Predicate<Order> isAllowed) {
+    return repository.findById(orderId)
+        .filter(isAllowed)
+        .orElseThrow(() -> new OrderNotFoundException(orderId));
+  }
+
+  private boolean isConsumer(Order order, String userId) {
+    return consumers.isUser(order.getConsumerId(), userId);
+  }
+
+  private boolean isRestaurant(Order order, String userId) {
+    return restaurants.isManager(order.getRestaurantId(), userId);
   }
 
   /** What the consumer wants, and how many. */

@@ -14,9 +14,13 @@ import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.AssertablePublishedEvents;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.UUID;
 
+import static io.github.ffetih.ftgo.TestUsers.consumer;
+import static io.github.ffetih.ftgo.TestUsers.restaurant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -33,15 +37,19 @@ class OrderModuleTests {
   @Autowired
   private OrderRepository repository;
 
-  private String consumerId;
+  private RequestPostProcessor consumer;
+
+  private RequestPostProcessor restaurant;
 
   private String restaurantId;
 
   @BeforeEach
   void createAConsumerAndARestaurant() {
-    consumerId = create("/consumers", """
+    consumer = consumer(UUID.randomUUID().toString());
+    restaurant = restaurant(UUID.randomUUID().toString());
+    create(consumer, "/consumers", """
         {"firstName": "Ada", "lastName": "Yilmaz"}""");
-    restaurantId = create("/restaurants", """
+    restaurantId = create(restaurant, "/restaurants", """
         {
           "name": "Ocakbasi",
           "address": {"street1": "Istiklal 1", "city": "Istanbul", "zip": "34430"},
@@ -54,12 +62,11 @@ class OrderModuleTests {
 
   @Test
   void takesThePricesFromTheMenu() {
-    var orderId = create("/orders", order(consumerId, restaurantId, """
+    var orderId = create(consumer, "/orders", order(restaurantId, """
         {"menuItemId": "1", "quantity": 2}, {"menuItemId": "2", "quantity": 1}"""));
 
-    assertThat(mvc.get().uri("/orders/" + orderId)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+    assertThat(mvc.get().uri("/orders/" + orderId).with(consumer)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
         {
-          "consumerId": %s,
           "restaurantId": %s,
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "state": "Kadikoy", "zip": "34710"},
           "lines": [
@@ -67,32 +74,33 @@ class OrderModuleTests {
             {"menuItemId": "2", "name": "Adana kebab", "price": 12.50, "quantity": 1}
           ],
           "total": 21.50
-        }""".formatted(consumerId, restaurantId));
+        }""".formatted(restaurantId));
   }
 
   @Test
   void keepsThePriceWhenTheMenuChanges() {
     var orderId = placeOrder();
 
-    assertThat(mvc.put().uri("/restaurants/" + restaurantId + "/menu").contentType(MediaType.APPLICATION_JSON)
+    assertThat(mvc.put().uri("/restaurants/" + restaurantId + "/menu").with(restaurant)
+        .contentType(MediaType.APPLICATION_JSON)
         .content("""
             {"menu": [{"id": "1", "name": "Lentil soup", "price": 9.00}]}""")).hasStatusOk();
 
-    assertThat(mvc.get().uri("/orders/" + orderId)).bodyJson().extractingPath("$.total").isEqualTo(4.5);
+    assertThat(mvc.get().uri("/orders/" + orderId).with(consumer)).bodyJson().extractingPath("$.total").isEqualTo(4.5);
   }
 
   @Test
   void refusesWhatItCannotSell() {
     var before = repository.count();
 
-    assertThat(post("/orders", order("999999", restaurantId, """
+    assertThat(post(consumer("nobody"), "/orders", order(restaurantId, """
         {"menuItemId": "1", "quantity": 1}"""))).as("consumer").hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
-    assertThat(post("/orders", order(consumerId, "999999", """
+    assertThat(post(consumer, "/orders", order("999999", """
         {"menuItemId": "1", "quantity": 1}"""))).as("restaurant").hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
-    assertThat(post("/orders", order(consumerId, restaurantId, """
+    assertThat(post(consumer, "/orders", order(restaurantId, """
         {"menuItemId": "9", "quantity": 1}"""))).as("item").hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
     // 41 * 12.50 = 512.50, the limit is 500.00
-    assertThat(post("/orders", order(consumerId, restaurantId, """
+    assertThat(post(consumer, "/orders", order(restaurantId, """
         {"menuItemId": "2", "quantity": 41}"""))).as("limit").hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
         .bodyJson().extractingPath("$.detail").isEqualTo("The order is 512.50, but the limit is 500.00");
 
@@ -106,7 +114,7 @@ class OrderModuleTests {
         "{\"menuItemId\": \"1\", \"quantity\": 0}",
         "{\"menuItemId\": \"1\"}",
         "{\"menuItemId\": \"1\", \"quantity\": 1}, {\"menuItemId\": \"1\", \"quantity\": 2}"}) {
-      assertThat(post("/orders", order(consumerId, restaurantId, items)))
+      assertThat(post(consumer, "/orders", order(restaurantId, items)))
           .as("items %s", items)
           .hasStatus(HttpStatus.BAD_REQUEST);
     }
@@ -114,11 +122,11 @@ class OrderModuleTests {
 
   @Test
   void stopsWhenTheCardIsDeclined() {
-    var orderId = create("/orders", order(consumerId, restaurantId, """
+    var orderId = create(consumer, "/orders", order(restaurantId, """
         {"menuItemId": "1", "quantity": 1}""", "declined"));
 
     waitForState("/orders/" + orderId, "PAYMENT_DECLINED");
-    assertThat(post("/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(consumer, "/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
   }
 
   @Test
@@ -126,9 +134,27 @@ class OrderModuleTests {
     var orderId = placeOrder();
     waitForState("/payments/" + orderId, "PAID");
 
-    assertThat(post("/orders/" + orderId + "/cancel", "")).hasStatusOk();
+    assertThat(post(consumer, "/orders/" + orderId + "/cancel", "")).hasStatusOk();
 
     waitForState("/payments/" + orderId, "REFUNDED");
+  }
+
+  @Test
+  void isOnlyForThePeopleOfThisOrder() {
+    var order = "/orders/" + placeOrder();
+    var readyBy = "{\"readyBy\": \"" + Instant.now().plusSeconds(1800) + "\"}";
+    var otherConsumer = consumer("somebody else");
+    var otherRestaurant = restaurant("the rival");
+
+    assertThat(mvc.get().uri(order).with(restaurant)).hasStatusOk();
+    assertThat(mvc.get().uri(order).with(otherConsumer)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri(order).with(otherRestaurant)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(otherConsumer, order + "/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(otherRestaurant, order + "/accept", readyBy)).hasStatus(HttpStatus.NOT_FOUND);
+    // the consumer cannot play the restaurant
+    assertThat(post(consumer, order + "/accept", readyBy)).hasStatus(HttpStatus.FORBIDDEN);
+
+    assertThat(mvc.get().uri(order).with(consumer)).bodyJson().extractingPath("$.state").isEqualTo("PLACED");
   }
 
   @Test
@@ -136,12 +162,13 @@ class OrderModuleTests {
     var orderId = placeOrder();
     var readyBy = Instant.now().plusSeconds(1800);
 
-    assertThat(post("/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}")).hasStatusOk();
-    assertThat(post("/orders/" + orderId + "/preparing", "")).hasStatusOk();
-    assertThat(post("/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
-    assertThat(post("/orders/" + orderId + "/ready", "")).hasStatusOk();
+    assertThat(post(restaurant, "/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}")).hasStatusOk();
+    assertThat(post(restaurant, "/orders/" + orderId + "/preparing", "")).hasStatusOk();
+    assertThat(post(consumer, "/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(restaurant, "/orders/" + orderId + "/ready", "")).hasStatusOk();
 
-    assertThat(mvc.get().uri("/orders/" + orderId)).bodyJson().extractingPath("$.state").isEqualTo("READY");
+    assertThat(mvc.get().uri("/orders/" + orderId).with(consumer))
+        .bodyJson().extractingPath("$.state").isEqualTo("READY");
   }
 
   @Test
@@ -149,8 +176,8 @@ class OrderModuleTests {
     var orderId = placeOrder();
     var readyBy = Instant.now().plusSeconds(1800);
 
-    post("/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}");
-    post("/orders/" + orderId + "/cancel", "");
+    post(restaurant, "/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}");
+    post(consumer, "/orders/" + orderId + "/cancel", "");
 
     events.assertThat()
         .contains(OrderAccepted.class)
@@ -166,14 +193,14 @@ class OrderModuleTests {
 
   @Test
   void refusesATimeInThePast() {
-    assertThat(post("/orders/" + placeOrder() + "/accept", """
+    assertThat(post(restaurant, "/orders/" + placeOrder() + "/accept", """
         {"readyBy": "2020-01-01T00:00:00Z"}""")).hasStatus(HttpStatus.BAD_REQUEST);
   }
 
   @Test
   void doesNotFindAnUnknownOrder() {
-    assertThat(mvc.get().uri("/orders/999999")).hasStatus(HttpStatus.NOT_FOUND);
-    assertThat(post("/orders/999999/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/orders/999999").with(consumer)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(consumer, "/orders/999999/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
   }
 
   @Test
@@ -193,39 +220,39 @@ class OrderModuleTests {
   }
 
   private String placeOrder() {
-    var orderId = create("/orders", order(consumerId, restaurantId, """
+    var orderId = create(consumer, "/orders", order(restaurantId, """
         {"menuItemId": "1", "quantity": 1}"""));
     waitForState("/orders/" + orderId, "PLACED");
     return orderId;
   }
 
   private void waitForState(String uri, String state) {
-    await().untilAsserted(() -> assertThat(mvc.get().uri(uri)).bodyJson().extractingPath("$.state").isEqualTo(state));
+    await().untilAsserted(() -> assertThat(mvc.get().uri(uri).with(consumer))
+        .bodyJson().extractingPath("$.state").isEqualTo(state));
   }
 
-  private static String order(String consumerId, String restaurantId, String items) {
-    return order(consumerId, restaurantId, items, "any card");
+  private static String order(String restaurantId, String items) {
+    return order(restaurantId, items, "any card");
   }
 
-  private static String order(String consumerId, String restaurantId, String items, String cardToken) {
+  private static String order(String restaurantId, String items, String cardToken) {
     return """
         {
-          "consumerId": %s,
           "restaurantId": %s,
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "state": "Kadikoy", "zip": "34710"},
           "items": [%s],
           "cardToken": "%s"
-        }""".formatted(consumerId, restaurantId, items, cardToken);
+        }""".formatted(restaurantId, items, cardToken);
   }
 
-  private String create(String uri, String body) {
-    var created = post(uri, body);
+  private String create(RequestPostProcessor user, String uri, String body) {
+    var created = post(user, uri, body);
     assertThat(created).hasStatus(HttpStatus.CREATED);
     return created.getResponse().getHeader("Location").substring(uri.length() + 1);
   }
 
-  private MvcTestResult post(String uri, String body) {
-    return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+  private MvcTestResult post(RequestPostProcessor user, String uri, String body) {
+    return mvc.post().uri(uri).with(user).contentType(MediaType.APPLICATION_JSON).content(body).exchange();
   }
 
 }

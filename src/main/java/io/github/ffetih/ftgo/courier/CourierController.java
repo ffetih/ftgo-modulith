@@ -3,15 +3,20 @@ package io.github.ffetih.ftgo.courier;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
+import java.security.Principal;
 
 @RestController
 @RequestMapping("/couriers")
@@ -27,24 +32,38 @@ class CourierController {
   }
 
   @PostMapping
-  ResponseEntity<CourierResponse> create(@Valid @RequestBody NewCourier request) {
-    var courier = repository.save(new Courier(request.firstName(), request.lastName()));
-    return ResponseEntity.created(URI.create("/couriers/" + courier.getId())).body(CourierResponse.of(courier));
+  @PreAuthorize("hasRole('courier')")
+  ResponseEntity<CourierResponse> create(@Valid @RequestBody NewCourier request, Principal user) {
+    try {
+      var courier = repository.save(new Courier(user.getName(), request.firstName(), request.lastName()));
+      return ResponseEntity.created(URI.create("/couriers/" + courier.getId())).body(CourierResponse.of(courier));
+    } catch (DataIntegrityViolationException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "You are already a courier");
+    }
   }
 
   @GetMapping("/{id}")
-  ResponseEntity<CourierResponse> get(@PathVariable("id") long id) {
-    return ResponseEntity.of(repository.findById(id).map(CourierResponse::of));
+  @PreAuthorize("hasRole('courier')")
+  CourierResponse get(@PathVariable("id") long id, Principal user) {
+    return CourierResponse.of(own(id, user));
   }
 
   @PostMapping("/{id}/on-duty")
-  CourierResponse startWork(@PathVariable("id") long id) {
-    return CourierResponse.of(dispatcher.startWork(id));
+  @PreAuthorize("hasRole('courier')")
+  CourierResponse startWork(@PathVariable("id") long id, Principal user) {
+    return CourierResponse.of(dispatcher.startWork(own(id, user).getId()));
   }
 
   @PostMapping("/{id}/off-duty")
-  CourierResponse stopWork(@PathVariable("id") long id) {
-    return CourierResponse.of(dispatcher.stopWork(id));
+  @PreAuthorize("hasRole('courier')")
+  CourierResponse stopWork(@PathVariable("id") long id, Principal user) {
+    return CourierResponse.of(dispatcher.stopWork(own(id, user).getId()));
+  }
+
+  private Courier own(long id, Principal user) {
+    return repository.findById(id)
+        .filter(courier -> courier.isUser(user.getName()))
+        .orElseThrow(() -> new NotFoundException("There is no courier " + id));
   }
 
   record NewCourier(@NotBlank @Size(max = 100) String firstName, @NotBlank @Size(max = 100) String lastName) {
