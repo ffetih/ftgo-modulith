@@ -112,6 +112,20 @@ class StripePaymentProviderTests {
   }
 
   @Test
+  void saysWhenAskingAgainMakesNoSense() {
+    assertThatThrownBy(() -> provider.open("1", Money.of("0.49")))
+        .isInstanceOf(PaymentRefusedException.class)
+        .hasMessage("amount_too_small");
+
+    var id = provider.open("1", Money.of("21.50"));
+    provider.charge(id, GOOD_CARD);
+    stripe.intent(id).disputed = true;
+    assertThatThrownBy(() -> provider.refund(id))
+        .isInstanceOf(PaymentRefusedException.class)
+        .hasMessage("charge_disputed");
+  }
+
+  @Test
   void worksOnlyWithATestKey() {
     assertThatThrownBy(() -> provider("sk_live_123")).isInstanceOf(IllegalArgumentException.class);
   }

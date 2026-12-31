@@ -18,6 +18,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,7 +101,9 @@ class ThreeDSecureTests {
     var answer = open(payment.getConfirmationUrl() + "/yes");
     var back = URI.create(answer.headers().firstValue("Location").orElseThrow());
     assertThat(stateNow()).isEqualTo(PaymentState.NEEDS_CONFIRMATION);
-    assertThat(open("http://localhost:" + port + back.getPath() + "?" + back.getQuery()).statusCode()).isEqualTo(200);
+    var next = open("http://localhost:" + port + back.getPath() + "?" + back.getQuery());
+    assertThat(next.statusCode()).isEqualTo(303);
+    assertThat(next.headers().firstValue("Location")).hasValue("/track.html?order=1");
 
     waitForState(PaymentState.PAID);
   }
@@ -137,6 +141,27 @@ class ThreeDSecureTests {
     open(payment.getConfirmationUrl() + "/yes");
 
     assertThat(STRIPE.intent(payment.getChargeId()).status).isEqualTo("canceled");
+  }
+
+  @Test
+  void doesNotBelieveWhatAWebhookSays() throws Exception {
+    var payment = paymentThatWaits("pm_card_threeDSecure2Required");
+    var body = """
+        {"type": "payment_intent.succeeded", "data": {"object": {"id": "%s", "status": "succeeded"}}}"""
+        .formatted(payment.getChargeId());
+    var time = String.valueOf(Instant.now().getEpochSecond());
+    var signature = StripeSignature.sign(time, body.getBytes(StandardCharsets.UTF_8), FakeStripe.WEBHOOK_SECRET);
+    var request = HttpRequest.newBuilder(URI.create(webhookUrl()))
+        .header("Content-Type", "application/json")
+        .header("Stripe-Signature", "t=" + time + ",v1=" + signature)
+        .POST(HttpRequest.BodyPublishers.ofString(body))
+        .build();
+
+    assertThat(browser.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+
+    // the signature is good, but Stripe itself says that the consumer has not confirmed
+    await().during(Duration.ofSeconds(1)).untilAsserted(
+        () -> assertThat(stateNow()).isEqualTo(PaymentState.NEEDS_CONFIRMATION));
   }
 
   @Test

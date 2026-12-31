@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -57,7 +58,11 @@ class RestaurantController {
         .filter(it -> it.isManagedBy(user.getName()))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     restaurant.replaceMenu(toMenu(request.menu()));
-    repository.save(restaurant);
+    try {
+      repository.save(restaurant);
+    } catch (OptimisticLockingFailureException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Somebody else has just changed this menu");
+    }
     return RestaurantResponse.of(restaurant.toDetails());
   }
 

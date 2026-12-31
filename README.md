@@ -88,6 +88,10 @@ Some banks want to hear from the consumer that it is really him (3-D Secure):
 3. Both can be forged, late or lost. So they only tell us to ask Stripe, and only that answer counts.
 4. After 15 minutes without an answer we close the payment. If the consumer was faster, we find it here at the latest.
 
+Some answers never change, for example that the amount is too small. Then we do not ask again: the payment is `DECLINED`.
+When Stripe does not give money back, because the bank already argues about it, the payment is `REFUND_REFUSED`. That is
+work for a person, and it is an error in the log.
+
 There are three providers:
 
 | | How to start | Cards |

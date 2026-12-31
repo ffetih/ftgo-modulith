@@ -24,7 +24,10 @@ enum PaymentState {
   /** The provider has the money and has to give it back. */
   REFUNDING,
 
-  REFUNDED;
+  REFUNDED,
+
+  /** The provider does not give it back, for example because the bank already argues about it. Work for a person. */
+  REFUND_REFUSED;
 
   /** The provider still has to tell us how it ends. */
   boolean isOpen() {

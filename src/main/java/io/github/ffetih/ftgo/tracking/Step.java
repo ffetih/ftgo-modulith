@@ -13,5 +13,6 @@ enum Step {
   ON_THE_WAY,
   DELIVERED,
   CANCELLED,
+  NOTHING_PAID,
   MONEY_BACK
 }

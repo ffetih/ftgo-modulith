@@ -6,6 +6,7 @@ import io.github.ffetih.ftgo.courier.DeliveryArrived;
 import io.github.ffetih.ftgo.order.OrderCancelled;
 import io.github.ffetih.ftgo.order.OrderReceived;
 import io.github.ffetih.ftgo.order.Orders;
+import io.github.ffetih.ftgo.payment.PaymentCancelled;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
 import org.junit.jupiter.api.AfterAll;
@@ -109,6 +110,29 @@ class TrackingModuleTests {
 
     publish(new PaymentRefunded(1, START.plusSeconds(6)));
     waitForSteps(1, Step.PAID, Step.CANCELLED, Step.MONEY_BACK);
+    assertThat(repository.find(1).finished()).isTrue();
+  }
+
+  @Test
+  void waitsForTheMoneyAlsoWhenItComesAfterTheCancel() throws Exception {
+    var pictures = new CopyOnWriteArrayList<String>();
+    var stream = listen(1, pictures);
+    await().untilAsserted(() -> assertThat(pictures).hasSize(1));
+    publish(new OrderCancelled(1, START));
+    await().untilAsserted(() -> assertThat(pictures.getLast()).contains("CANCELLED", "\"finished\":false"));
+
+    publish(new PaymentRefunded(1, START.plusSeconds(1)));
+
+    stream.get(10, TimeUnit.SECONDS);
+    assertThat(pictures.getLast()).contains("MONEY_BACK", "\"finished\":true");
+  }
+
+  @Test
+  void endsACancelWithoutMoney() {
+    publish(new OrderCancelled(1, START));
+    publish(new PaymentCancelled(1, START.plusSeconds(1)));
+
+    waitForSteps(1, Step.CANCELLED, Step.NOTHING_PAID);
     assertThat(repository.find(1).finished()).isTrue();
   }
 

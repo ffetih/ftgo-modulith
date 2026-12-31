@@ -50,10 +50,9 @@ class PaymentResults {
       case DECLINED -> events.publishEvent(new PaymentDeclined(payment.getReference(), Instant.now()));
       case REFUNDING -> events.publishEvent(new RefundRequested(paymentId));
       case NEEDS_CONFIRMATION -> events.publishEvent(
-          new PaymentConfirmationNeeded(payment.getReference(), payment.getConfirmationUrl(), Instant.now()));
-      default -> {
-        // CANCELLED: nobody waits for this answer any more
-      }
+          new PaymentConfirmationNeeded(payment.getReference(), Instant.now()));
+      case CANCELLED -> events.publishEvent(new PaymentCancelled(payment.getReference(), Instant.now()));
+      default -> throw new IllegalStateException("Unexpected state " + payment.getState());
     }
   }
 
@@ -63,6 +62,10 @@ class PaymentResults {
       payment.refunded();
       events.publishEvent(new PaymentRefunded(payment.getReference(), Instant.now()));
     }
+  }
+
+  public void refundRefused(UUID paymentId) {
+    repository.findById(paymentId).orElseThrow().refundRefused();
   }
 
   /** Something has happened at the bank. We do not believe what we hear, we ask the provider. */

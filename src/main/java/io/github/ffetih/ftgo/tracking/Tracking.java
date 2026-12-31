@@ -15,12 +15,14 @@ record Tracking(long orderId, boolean finished, List<Entry> steps) {
     var known = steps.stream().map(Entry::step).toList();
     var finished = known.contains(Step.DELIVERED)
         || known.contains(Step.PAYMENT_DECLINED)
-        || known.contains(Step.CANCELLED) && (!known.contains(Step.PAID) || known.contains(Step.MONEY_BACK));
+        || known.contains(Step.CANCELLED)
+            // the money can still come after the cancel, so wait until we know where it is
+            && (known.contains(Step.MONEY_BACK) || known.contains(Step.NOTHING_PAID));
     return new Tracking(orderId, finished, steps);
   }
 
   /**
-   * @param detail depends on the step: the restaurant, the courier, the page of the bank, or when the food is ready
+   * @param detail depends on the step: the restaurant, the courier, or when the food is ready
    */
   record Entry(Step step, String detail, Instant at) {
   }

@@ -37,6 +37,7 @@
     ON_THE_WAY: () => 'On the way to you',
     DELIVERED: () => 'Delivered. Enjoy!',
     CANCELLED: () => 'Cancelled',
+    NOTHING_PAID: () => 'You pay nothing',
     MONEY_BACK: () => 'Your money is on its way back',
   };
   const time = at => new Date(at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
@@ -51,17 +52,24 @@
       at.textContent = time(step.at);
       item.append(at);
       const isLast = index === tracking.steps.length - 1;
-      if (step.step === 'CONFIRMATION_NEEDED' && isLast && /^https?:/.test(step.detail)) {
-        const link = document.createElement('a');
-        link.className = 'button';
-        link.href = step.detail;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = 'Go to my bank';
-        item.append(link);
+      if (step.step === 'CONFIRMATION_NEEDED' && isLast) {
+        addLinkToBank(item);
       }
       return item;
     }));
+  }
+
+  // only who pays gets the address, a restaurant sees no button
+  async function addLinkToBank(item) {
+    const answer = await fetch(`/payments/${order}`);
+    const url = answer.ok ? (await answer.json()).confirmationUrl : null;
+    if (/^https?:/.test(url ?? '')) {
+      const link = document.createElement('a');
+      link.className = 'button';
+      link.href = url;
+      link.textContent = 'Go to my bank';
+      item.append(link);
+    }
   }
 
   const order = new URLSearchParams(location.search).get('order');

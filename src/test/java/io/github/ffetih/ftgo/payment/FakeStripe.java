@@ -88,6 +88,9 @@ public class FakeStripe implements AutoCloseable {
       bank(exchange, intents.get(path[2]), path.length > 3 ? path[3] : null);
     } else if (key == null || !key.startsWith("Bearer sk_test_")) {
       answer(exchange, 401, error("invalid_request_error", null, null));
+    } else if (post && path.length == 3 && path[2].equals("payment_intents")
+        && Long.parseLong(form.get("amount")) < 50) {
+      answer(exchange, 400, error("invalid_request_error", "amount_too_small", "amount"));
     } else if (post && path.length == 3 && path[2].equals("payment_intents")) {
       var id = "pi_" + numbers.incrementAndGet();
       var intent = new Intent(id, Long.parseLong(form.get("amount")), form.get("currency"));
@@ -189,7 +192,9 @@ public class FakeStripe implements AutoCloseable {
 
   private void refund(HttpExchange exchange, Intent intent) throws IOException {
     synchronized (intent) {
-      if (intent.refunds > 0) {
+      if (intent.disputed) {
+        answer(exchange, 400, error("invalid_request_error", "charge_disputed", null));
+      } else if (intent.refunds > 0) {
         answer(exchange, 400, error("invalid_request_error", "charge_already_refunded", null));
       } else {
         intent.refunds++;
@@ -262,6 +267,9 @@ public class FakeStripe implements AutoCloseable {
     volatile int attempts;
 
     volatile int refunds;
+
+    /** The consumer has told his bank that he did not want this. */
+    volatile boolean disputed;
 
     Intent(String id, long amount, String currency) {
       this.id = id;

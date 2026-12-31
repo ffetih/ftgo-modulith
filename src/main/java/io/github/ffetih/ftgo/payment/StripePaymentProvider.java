@@ -42,12 +42,16 @@ class StripePaymentProvider implements PaymentProvider {
 
   @Override
   public String open(String paymentId, Money amount) {
-    return post("/v1/payment_intents", Map.of(
-        // Stripe counts in cents
-        "amount", String.valueOf(amount.amount().movePointRight(2).longValueExact()),
-        "currency", currency,
-        "payment_method_types[]", "card",
-        "metadata[payment_id]", paymentId)).id();
+    try {
+      return post("/v1/payment_intents", Map.of(
+          // Stripe counts in cents
+          "amount", String.valueOf(amount.amount().movePointRight(2).longValueExact()),
+          "currency", currency,
+          "payment_method_types[]", "card",
+          "metadata[payment_id]", paymentId)).id();
+    } catch (RestClientResponseException e) {
+      throw refusedOrUnknown(e);
+    }
   }
 
   @Override
@@ -86,9 +90,14 @@ class StripePaymentProvider implements PaymentProvider {
     } catch (RestClientResponseException e) {
       // an earlier call has done it, and only its answer was lost
       if (!"charge_already_refunded".equals(error(e).code())) {
-        throw e;
+        throw refusedOrUnknown(e);
       }
     }
+  }
+
+  /** 400 means that the request itself is not possible. With every other answer, a later try can work. */
+  private static RuntimeException refusedOrUnknown(RestClientResponseException e) {
+    return e.getStatusCode().value() == 400 ? new PaymentRefusedException(error(e).code(), e) : e;
   }
 
   private PaymentIntent get(String chargeId) {

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.modulith.test.ApplicationModuleTest;
@@ -107,6 +108,20 @@ class RestaurantModuleTests {
     assertThat(restaurants.get(id).item("1")).isEqualTo(LENTIL_SOUP);
     assertThat(restaurants.isManager(id, "owner")).isTrue();
     assertThat(restaurants.isManager(id, "rival")).isFalse();
+  }
+
+  @Test
+  void letsOnlyOneOfTwoNewMenusWin() {
+    long id = saveRestaurant();
+    var first = repository.findById(id).orElseThrow();
+    var second = repository.findById(id).orElseThrow();
+
+    first.replaceMenu(List.of(LENTIL_SOUP));
+    repository.save(first);
+    second.replaceMenu(List.of(ADANA_KEBAB));
+
+    assertThatThrownBy(() -> repository.save(second)).isInstanceOf(OptimisticLockingFailureException.class);
+    assertThat(restaurants.get(id).menu()).containsExactly(LENTIL_SOUP);
   }
 
   @Test

@@ -140,6 +140,25 @@ class OrderModuleTests {
   }
 
   @Test
+  void givesTheMoneyBackAlsoAfterTheRestaurantHasAccepted() {
+    var orderId = placeOrder();
+    var readyBy = Instant.now().plusSeconds(1800);
+    assertThat(post(restaurant, "/orders/" + orderId + "/accept", "{\"readyBy\": \"" + readyBy + "\"}")).hasStatusOk();
+
+    assertThat(post(restaurant, "/orders/" + orderId + "/cancel", "")).hasStatusOk();
+
+    waitForState("/payments/" + orderId, "REFUNDED");
+  }
+
+  @Test
+  void takesTheTotalOfTheOrderAndTellsOnlyWhoPays() {
+    var payment = "/payments/" + placeOrder();
+
+    assertThat(mvc.get().uri(payment).with(consumer)).bodyJson().extractingPath("$.amount").isEqualTo(4.5);
+    assertThat(mvc.get().uri(payment).with(consumer("somebody else"))).hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
   void isOnlyForThePeopleOfThisOrder() {
     var order = "/orders/" + placeOrder();
     var readyBy = "{\"readyBy\": \"" + Instant.now().plusSeconds(1800) + "\"}";
@@ -151,6 +170,7 @@ class OrderModuleTests {
     assertThat(mvc.get().uri(order).with(otherRestaurant)).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(post(otherConsumer, order + "/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(post(otherRestaurant, order + "/accept", readyBy)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(otherRestaurant, order + "/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
     // the consumer cannot play the restaurant
     assertThat(post(consumer, order + "/accept", readyBy)).hasStatus(HttpStatus.FORBIDDEN);
 

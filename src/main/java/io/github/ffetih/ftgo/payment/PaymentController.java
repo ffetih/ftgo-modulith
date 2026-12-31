@@ -1,5 +1,7 @@
 package io.github.ffetih.ftgo.payment;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -7,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
 import java.security.Principal;
@@ -19,9 +22,13 @@ class PaymentController {
 
   private final PaymentResults results;
 
-  PaymentController(PaymentRepository repository, PaymentResults results) {
+  private final String nextPage;
+
+  PaymentController(PaymentRepository repository, PaymentResults results,
+      @Value("${ftgo.after-confirmation}") String nextPage) {
     this.repository = repository;
     this.results = results;
+    this.nextPage = nextPage;
   }
 
   @GetMapping("/{reference}")
@@ -33,16 +40,16 @@ class PaymentController {
   }
 
   /**
-   * The bank sends the browser of the consumer here. Anybody can open this address, so it proves nothing and tells
-   * little. It is only a good moment to ask the provider, and the answer comes a moment later.
+   * The bank sends the browser of the consumer here. Anybody can open this address, so it proves nothing. It is only a
+   * good moment to ask the provider. Then the browser goes on to a page that knows who is allowed to see what.
    */
   @GetMapping("/return")
-  ResponseEntity<Answer> comeBack(@RequestParam("payment_intent") String chargeId) {
+  ResponseEntity<Void> comeBack(@RequestParam("payment_intent") String chargeId) {
     results.askAgain(chargeId);
-    return ResponseEntity.of(repository.findByChargeId(chargeId).map(payment -> new Answer(payment.getState())));
-  }
-
-  record Answer(PaymentState state) {
+    return repository.findByChargeId(chargeId)
+        .map(payment -> UriComponentsBuilder.fromUriString(nextPage).build(payment.getReference()))
+        .map(page -> ResponseEntity.status(HttpStatus.SEE_OTHER).location(page).<Void>build())
+        .orElse(ResponseEntity.notFound().build());
   }
 
   record PaymentResponse(long reference, PaymentState state, BigDecimal amount, String confirmationUrl) {

@@ -20,6 +20,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -131,6 +132,43 @@ class PaymentModuleTests {
 
     assertThat(stateOf(1)).isEqualTo(PaymentState.DECLINED);
     verify(provider, never()).refund(any());
+  }
+
+  @Test
+  void declinesWhatTheProviderNeverTakes() {
+    when(provider.open(anyString(), eq(AMOUNT))).thenThrow(new PaymentRefusedException("amount_too_small", null));
+
+    payments.request(1, AMOUNT, "card", "ada");
+
+    waitForState(PaymentState.DECLINED);
+  }
+
+  @Test
+  void asksForTheRefundAgainWhenTheAnswerIsLost() {
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
+    payments.request(1, AMOUNT, "card", "ada");
+    waitForState(PaymentState.PAID);
+    doThrow(new IllegalStateException("timeout")).doNothing().when(provider).refund("pi_1");
+
+    payments.cancel(1);
+    await().untilAsserted(() -> {
+      failedEvents.resubmit(ResubmissionOptions.defaults());
+      assertThat(stateOf(1)).isEqualTo(PaymentState.REFUNDED);
+    });
+
+    verify(provider, times(2)).refund("pi_1");
+  }
+
+  @Test
+  void leavesARefusedRefundToAPerson() {
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
+    payments.request(1, AMOUNT, "card", "ada");
+    waitForState(PaymentState.PAID);
+    doThrow(new PaymentRefusedException("charge_disputed", null)).when(provider).refund("pi_1");
+
+    payments.cancel(1);
+
+    waitForState(PaymentState.REFUND_REFUSED);
   }
 
   private void waitForState(PaymentState state) {

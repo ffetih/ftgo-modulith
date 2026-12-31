@@ -85,6 +85,9 @@ class FtgoApplicationTests {
     await().untilAsserted(() -> assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("ada")))
         .bodyJson().extractingPath("$.steps[*].step").asArray().containsExactly(
             "RECEIVED", "PAID", "ACCEPTED", "COURIER_FOUND", "PREPARING", "READY", "ON_THE_WAY", "DELIVERED"));
+    assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("ocakbasi"))).hasStatusOk();
+    assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);
   }
 
   private String create(RequestPostProcessor user, String uri, String body) {

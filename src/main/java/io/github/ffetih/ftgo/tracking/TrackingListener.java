@@ -8,6 +8,7 @@ import io.github.ffetih.ftgo.order.OrderCancelled;
 import io.github.ffetih.ftgo.order.OrderPreparationStarted;
 import io.github.ffetih.ftgo.order.OrderReady;
 import io.github.ffetih.ftgo.order.OrderReceived;
+import io.github.ffetih.ftgo.payment.PaymentCancelled;
 import io.github.ffetih.ftgo.payment.PaymentConfirmationNeeded;
 import io.github.ffetih.ftgo.payment.PaymentDeclined;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
@@ -39,7 +40,7 @@ class TrackingListener {
 
   @ApplicationModuleListener
   void on(PaymentConfirmationNeeded event) {
-    add(event.reference(), Step.CONFIRMATION_NEEDED, event.url(), event.at());
+    add(event.reference(), Step.CONFIRMATION_NEEDED, null, event.at());
   }
 
   @ApplicationModuleListener
@@ -50,6 +51,11 @@ class TrackingListener {
   @ApplicationModuleListener
   void on(PaymentDeclined event) {
     add(event.reference(), Step.PAYMENT_DECLINED, null, event.at());
+  }
+
+  @ApplicationModuleListener
+  void on(PaymentCancelled event) {
+    add(event.reference(), Step.NOTHING_PAID, null, event.at());
   }
 
   @ApplicationModuleListener

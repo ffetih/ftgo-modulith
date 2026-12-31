@@ -100,6 +100,12 @@ class Payment {
     }
   }
 
+  void refundRefused() {
+    if (state == PaymentState.REFUNDING) {
+      state = PaymentState.REFUND_REFUSED;
+    }
+  }
+
   UUID getId() {
     return id;
   }
