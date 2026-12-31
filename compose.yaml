@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ftgo
+      POSTGRES_USER: ftgo
+      POSTGRES_PASSWORD: ftgo
+    ports:
+      - "127.0.0.1:5433:5432" # 5432 is often taken
+    volumes:
+      - postgres:/var/lib/postgresql # since 18 without /data
+    healthcheck:
+      test: pg_isready -U ftgo -d ftgo
+      interval: 2s
+      retries: 30
+volumes:
+  postgres:
