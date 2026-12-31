@@ -74,7 +74,15 @@ class Order {
     this.lines.addAll(lines);
     this.total = lines.stream().map(OrderLine::total).reduce(Money.ZERO, Money::plus);
     this.placedAt = placedAt;
-    this.state = OrderState.PLACED;
+    this.state = OrderState.AWAITING_PAYMENT;
+  }
+
+  void paid() {
+    move("place", Set.of(OrderState.AWAITING_PAYMENT), OrderState.PLACED);
+  }
+
+  void paymentDeclined() {
+    move("decline", Set.of(OrderState.AWAITING_PAYMENT), OrderState.PAYMENT_DECLINED);
   }
 
   void accept(Instant readyBy) {
@@ -91,7 +99,7 @@ class Order {
   }
 
   void cancel() {
-    move("cancel", Set.of(OrderState.PLACED, OrderState.ACCEPTED), OrderState.CANCELLED);
+    move("cancel", Set.of(OrderState.AWAITING_PAYMENT, OrderState.PLACED, OrderState.ACCEPTED), OrderState.CANCELLED);
   }
 
   private void move(String action, Set<OrderState> allowed, OrderState next) {

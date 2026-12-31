@@ -19,6 +19,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /** Starts this module and the modules that it uses. It reaches them only from outside, over HTTP. */
 @ApplicationModuleTest(BootstrapMode.DIRECT_DEPENDENCIES)
@@ -60,7 +61,6 @@ class OrderModuleTests {
         {
           "consumerId": %s,
           "restaurantId": %s,
-          "state": "PLACED",
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "state": "Kadikoy", "zip": "34710"},
           "lines": [
             {"menuItemId": "1", "name": "Lentil soup", "price": 4.50, "quantity": 2},
@@ -110,6 +110,25 @@ class OrderModuleTests {
           .as("items %s", items)
           .hasStatus(HttpStatus.BAD_REQUEST);
     }
+  }
+
+  @Test
+  void stopsWhenTheCardIsDeclined() {
+    var orderId = create("/orders", order(consumerId, restaurantId, """
+        {"menuItemId": "1", "quantity": 1}""", "declined"));
+
+    waitForState("/orders/" + orderId, "PAYMENT_DECLINED");
+    assertThat(post("/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
+  }
+
+  @Test
+  void givesTheMoneyBackWhenTheOrderIsCancelled() {
+    var orderId = placeOrder();
+    waitForState("/payments/" + orderId, "PAID");
+
+    assertThat(post("/orders/" + orderId + "/cancel", "")).hasStatusOk();
+
+    waitForState("/payments/" + orderId, "REFUNDED");
   }
 
   @Test
@@ -174,18 +193,29 @@ class OrderModuleTests {
   }
 
   private String placeOrder() {
-    return create("/orders", order(consumerId, restaurantId, """
+    var orderId = create("/orders", order(consumerId, restaurantId, """
         {"menuItemId": "1", "quantity": 1}"""));
+    waitForState("/orders/" + orderId, "PLACED");
+    return orderId;
+  }
+
+  private void waitForState(String uri, String state) {
+    await().untilAsserted(() -> assertThat(mvc.get().uri(uri)).bodyJson().extractingPath("$.state").isEqualTo(state));
   }
 
   private static String order(String consumerId, String restaurantId, String items) {
+    return order(consumerId, restaurantId, items, "any card");
+  }
+
+  private static String order(String consumerId, String restaurantId, String items, String cardToken) {
     return """
         {
           "consumerId": %s,
           "restaurantId": %s,
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "state": "Kadikoy", "zip": "34710"},
-          "items": [%s]
-        }""".formatted(consumerId, restaurantId, items);
+          "items": [%s],
+          "cardToken": "%s"
+        }""".formatted(consumerId, restaurantId, items, cardToken);
   }
 
   private String create(String uri, String body) {

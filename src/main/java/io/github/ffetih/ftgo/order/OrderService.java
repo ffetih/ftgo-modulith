@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.order;
 
 import io.github.ffetih.ftgo.consumer.Consumers;
+import io.github.ffetih.ftgo.payment.Payments;
 import io.github.ffetih.ftgo.restaurant.Restaurants;
 import io.github.ffetih.ftgo.shared.Address;
 import org.springframework.context.ApplicationEventPublisher;
@@ -22,17 +23,20 @@ class OrderService {
 
   private final Restaurants restaurants;
 
+  private final Payments payments;
+
   private final ApplicationEventPublisher events;
 
-  OrderService(OrderRepository repository, Consumers consumers, Restaurants restaurants,
+  OrderService(OrderRepository repository, Consumers consumers, Restaurants restaurants, Payments payments,
       ApplicationEventPublisher events) {
     this.repository = repository;
     this.consumers = consumers;
     this.restaurants = restaurants;
+    this.payments = payments;
     this.events = events;
   }
 
-  public Order place(long consumerId, long restaurantId, Address deliveryAddress, List<Item> items) {
+  public Order place(long consumerId, long restaurantId, Address deliveryAddress, List<Item> items, String cardToken) {
     var restaurant = restaurants.get(restaurantId);
     // the price comes from the menu, never from the request
     var lines = items.stream().map(item -> {
@@ -42,12 +46,29 @@ class OrderService {
 
     var order = new Order(consumerId, restaurantId, deliveryAddress, lines, Instant.now());
     consumers.checkOrder(consumerId, order.getTotal());
-    return repository.save(order);
+    repository.save(order);
+    payments.request(order.getId(), order.getTotal(), cardToken);
+    return order;
   }
 
   @Transactional(readOnly = true)
   public Order get(long orderId) {
     return repository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+  }
+
+  /** Comes too late when the order is already cancelled. Then the payment module gives the money back. */
+  public void paymentReceived(long orderId) {
+    var order = get(orderId);
+    if (order.getState() == OrderState.AWAITING_PAYMENT) {
+      order.paid();
+    }
+  }
+
+  public void paymentDeclined(long orderId) {
+    var order = get(orderId);
+    if (order.getState() == OrderState.AWAITING_PAYMENT) {
+      order.paymentDeclined();
+    }
   }
 
   public Order accept(long orderId, Instant readyBy) {
@@ -68,6 +89,7 @@ class OrderService {
 
   public Order cancel(long orderId) {
     var order = change(orderId, Order::cancel);
+    payments.cancel(orderId);
     events.publishEvent(new OrderCancelled(orderId));
     return order;
   }

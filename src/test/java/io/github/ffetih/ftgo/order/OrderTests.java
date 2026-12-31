@@ -27,7 +27,9 @@ class OrderTests {
   }
 
   @Test
-  void goesFromPlacedToReady() {
+  void goesFromPaymentToReady() {
+    assertThat(order.getState()).isEqualTo(OrderState.AWAITING_PAYMENT);
+    order.paid();
     assertThat(order.getState()).isEqualTo(OrderState.PLACED);
     order.accept(LATER);
     assertThat(order.getState()).isEqualTo(OrderState.ACCEPTED);
@@ -39,7 +41,15 @@ class OrderTests {
   }
 
   @Test
+  void goesToTheRestaurantOnlyWhenItIsPaid() {
+    assertThatThrownBy(() -> order.accept(LATER)).isInstanceOf(WrongOrderStateException.class);
+    order.paymentDeclined();
+    assertThatThrownBy(() -> order.accept(LATER)).isInstanceOf(WrongOrderStateException.class);
+  }
+
+  @Test
   void leavesNoStateOut() {
+    order.paid();
     assertThatThrownBy(order::startPreparing).isInstanceOf(WrongOrderStateException.class);
     assertThatThrownBy(order::finishPreparing).isInstanceOf(WrongOrderStateException.class);
     assertThat(order.getState()).isEqualTo(OrderState.PLACED);
@@ -47,6 +57,7 @@ class OrderTests {
 
   @Test
   void keepsTheFirstTimeWhenItIsAcceptedTwice() {
+    order.paid();
     order.accept(LATER);
 
     assertThatThrownBy(() -> order.accept(LATER.plusSeconds(60))).isInstanceOf(WrongOrderStateException.class);
@@ -55,6 +66,7 @@ class OrderTests {
 
   @Test
   void canBeCancelledUntilTheKitchenStarts() {
+    order.paid();
     order.accept(LATER);
     order.cancel();
 
@@ -64,6 +76,7 @@ class OrderTests {
 
   @Test
   void cannotBeCancelledAfterThat() {
+    order.paid();
     order.accept(LATER);
     order.startPreparing();
 

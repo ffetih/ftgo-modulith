@@ -24,7 +24,7 @@ database.
 `shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
 the business.
 
-`payment` and `tracking` are still empty, the others are ready.
+`tracking` is still empty, the others are ready.
 
 | Request | What it does |
 |---|---|
@@ -35,10 +35,11 @@ the business.
 | `PUT /restaurants/{id}/menu` | a new menu in place of the old one |
 | `POST /orders` | a new order, with the prices of the menu |
 | `GET /orders/{id}` | one order |
+| `GET /payments/{orderId}` | the payment of one order |
 | `POST /orders/{id}/accept` | the restaurant takes it, and says when it will be ready |
 | `POST /orders/{id}/preparing` | the kitchen starts |
 | `POST /orders/{id}/ready` | the kitchen is done |
-| `POST /orders/{id}/cancel` | possible until the kitchen starts |
+| `POST /orders/{id}/cancel` | possible until the kitchen starts, the money goes back |
 | `POST /couriers` | a new courier |
 | `GET /couriers/{id}` | one courier |
 | `POST /couriers/{id}/on-duty` | starts to work, and gets the next waiting delivery |
@@ -54,6 +55,20 @@ A module calls another one directly when it needs the answer now: `order` asks `
 A module publishes an event when others may want to know, and does not care who. `order` says "accepted", and `courier`
 looks for somebody who brings it. The event is saved together with the order. When the listener fails, it gets the event
 again, about every 30 seconds.
+
+## Money
+
+The payment provider is not in our transaction, so the order waits for it:
+
+1. `POST /orders` saves the order and the wish for a payment together, and answers `AWAITING_PAYMENT`.
+2. After that, and without a transaction, `payment` asks the provider.
+3. The answer comes as an event. The order is then `PLACED` or `PAYMENT_DECLINED`.
+
+When the provider does not answer, we do not know if it has the money. We ask again with the same key, and the provider
+does the same thing only once for one key. When somebody cancels in the meantime, we wait for the answer and give the
+money back.
+
+The provider here is a demo and takes no money. The `cardToken` `declined` is refused, any other one is fine.
 
 ## Start
 

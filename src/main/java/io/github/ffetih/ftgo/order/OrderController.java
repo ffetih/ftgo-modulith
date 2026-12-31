@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,7 +42,8 @@ class OrderController {
     var items = request.items().stream()
         .map(item -> new OrderService.Item(item.menuItemId(), item.quantity()))
         .toList();
-    var order = service.place(request.consumerId(), request.restaurantId(), request.deliveryAddress(), items);
+    var order = service.place(request.consumerId(), request.restaurantId(), request.deliveryAddress(), items,
+        request.cardToken());
     return ResponseEntity.created(URI.create("/orders/" + order.getId())).body(OrderResponse.of(order));
   }
 
@@ -74,7 +76,8 @@ class OrderController {
       @NotNull Long consumerId,
       @NotNull Long restaurantId,
       @NotNull @Valid Address deliveryAddress,
-      @NotEmpty List<@NotNull @Valid NewItem> items) {
+      @NotEmpty List<@NotNull @Valid NewItem> items,
+      @NotBlank @Size(max = 200) String cardToken) {
   }
 
   record NewItem(@NotBlank String menuItemId, @NotNull @Positive @Max(99) Integer quantity) {

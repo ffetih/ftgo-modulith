@@ -57,9 +57,12 @@ class FtgoApplicationTests {
           "consumerId": %s,
           "restaurantId": %s,
           "deliveryAddress": {"street1": "Bagdat 5", "city": "Istanbul", "zip": "34710"},
-          "items": [{"menuItemId": "1", "quantity": 2}]
+          "items": [{"menuItemId": "1", "quantity": 2}],
+          "cardToken": "any card"
         }""".formatted(id(consumer), id(restaurant)));
     var delivery = "/deliveries/" + id(order);
+    await().untilAsserted(() -> assertThat(mvc.get().uri(order))
+        .bodyJson().extractingPath("$.state").isEqualTo("PLACED"));
     assertThat(post(order + "/accept", "{\"readyBy\": \"" + Instant.now().plusSeconds(1800) + "\"}")).hasStatusOk();
 
     // the courier module hears about it a moment later
