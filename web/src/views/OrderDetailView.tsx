@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { MyReview } from '../components/Reviews'
 import { ErrorView, InlineAlert, LoadingView } from '../components/StateViews'
 import {
   formatAddress,
@@ -382,6 +383,8 @@ export function OrderDetailView({
             {actionAlert && (
               <InlineAlert message={actionAlert} onDismiss={() => setActionAlert(null)} />
             )}
+
+            {isDelivered && order && <MyReview orderId={orderId} restaurantName={order.restaurantName} />}
 
             <div className="card timeline-card">
               <div className="section-header-row">

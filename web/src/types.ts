@@ -121,6 +121,19 @@ export type Delivery = {
   foodReady: boolean
 }
 
+/** Without a name, because everybody can read it. */
+export type Review = {
+  stars: number
+  comment: string | null
+  at: string
+}
+
+export type Rating = {
+  restaurantId: number
+  average: number
+  count: number
+}
+
 export type CardToken =
   | 'pm_card_visa'
   | 'pm_card_visa_chargeDeclined'

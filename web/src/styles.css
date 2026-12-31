@@ -654,6 +654,7 @@ a {
 }
 
 input[type='text'],
+textarea,
 select {
   font: inherit;
   font-size: max(1rem, 1em);
@@ -1509,4 +1510,80 @@ legend {
   .address-fieldset .field-row > .field:first-child {
     flex-basis: 100%;
   }
+}
+
+/* reviews */
+.rating {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.star {
+  color: light-dark(#b45309, #fbbf24);
+}
+
+.star-empty {
+  color: var(--border);
+}
+
+.review {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.1rem;
+}
+
+.review p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.review-list {
+  margin-block-start: 2rem;
+}
+
+.review-list ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.star-choice {
+  border: 0;
+  padding: 0;
+}
+
+.star-row {
+  display: flex;
+  align-items: center;
+}
+
+.star-row label {
+  font-size: 2.2rem;
+  line-height: 1;
+  padding: 0.15rem;
+  cursor: pointer;
+}
+
+/* the star is what you see, also while the button itself has the focus */
+.star-row {
+  position: relative;
+}
+
+.star-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.star-row label:has(:focus-visible) {
+  outline: 3px solid var(--focus, currentColor);
+  border-radius: var(--radius-sm);
 }

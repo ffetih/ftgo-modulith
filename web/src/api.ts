@@ -9,8 +9,10 @@ import type {
   Order,
   Payment,
   ProblemDetail,
+  Rating,
   Restaurant,
   RestaurantWithMenu,
+  Review,
   Tracking,
 } from './types'
 
@@ -139,7 +141,25 @@ export const api = {
     return request<RestaurantWithMenu>(`/restaurants/${id}`, { notifyOn401: false, signal })
   },
 
+  getRatings(restaurantIds: number[], signal?: AbortSignal): Promise<Rating[]> {
+    if (restaurantIds.length === 0) return Promise.resolve([])
+    const query = restaurantIds.slice(0, 100).map((id) => `restaurant=${id}`).join('&')
+    return request<Rating[]>(`/reviews/ratings?${query}`, { notifyOn401: false, signal })
+  },
+
+  getReviews(restaurantId: number, signal?: AbortSignal): Promise<Review[]> {
+    return request<Review[]>(`/reviews?restaurantId=${restaurantId}`, { notifyOn401: false, signal })
+  },
+
   // Consumer
+  getMyReview(orderId: number, signal?: AbortSignal): Promise<Review> {
+    return request<Review>(`/reviews/${orderId}`, { signal })
+  },
+
+  createReview(body: { orderId: number; stars: number; comment: string }): Promise<Review> {
+    return request<Review>('/reviews', { method: 'POST', body })
+  },
+
   getConsumerMe(signal?: AbortSignal): Promise<Consumer> {
     return request<Consumer>('/consumers/me', { signal })
   },

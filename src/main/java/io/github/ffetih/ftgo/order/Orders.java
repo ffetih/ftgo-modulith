@@ -5,6 +5,7 @@ import io.github.ffetih.ftgo.restaurant.Restaurants;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -41,6 +42,13 @@ public class Orders {
             || restaurantIds.contains(order.getRestaurantId()))
         .map(Order::getId)
         .collect(Collectors.toSet());
+  }
+
+  /** The restaurant of an order, but only for the consumer who has ordered. */
+  public Optional<Long> restaurantOfMyOrder(long orderId, String userId) {
+    return repository.findById(orderId)
+        .filter(order -> consumers.isUser(order.getConsumerId(), userId))
+        .map(Order::getRestaurantId);
   }
 
   public OrderState stateOf(long orderId) {

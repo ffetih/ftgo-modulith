@@ -14,7 +14,8 @@ class ModularityTests {
   void findsAllModules() {
     // without this, the next test would also be green when it finds nothing to check
     assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
-        .containsExactlyInAnyOrder("consumer", "restaurant", "payment", "order", "courier", "tracking", "shared");
+        .containsExactlyInAnyOrder("consumer", "restaurant", "payment", "order", "courier", "tracking", "review",
+            "shared");
   }
 
   @Test

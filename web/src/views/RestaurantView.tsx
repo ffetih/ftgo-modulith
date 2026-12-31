@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from
 import { api, ApiError } from '../api'
 import { AddressFields, cleanAddress, EMPTY_ADDRESS } from '../components/AddressFields'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { RatingBadge, useRatings } from '../components/Reviews'
 import { EmptyView, ErrorView, InlineAlert, LoadingView, OFFLINE_MESSAGE } from '../components/StateViews'
 import { formatAddress, formatMoney, formatTime } from '../format'
 import { useVisibilityPolling } from '../hooks/usePolling'
@@ -774,6 +775,8 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
     [restaurants, selectedId],
   )
 
+  const ratings = useRatings(restaurants?.map((it) => it.id) ?? [])
+
   return (
     <section className="page-section">
       <div className="page-header restaurant-toolbar">
@@ -786,7 +789,9 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
                 : 'Kitchen'}
           </h1>
           {selectedRestaurant && !openingNew && (
-            <p className="muted">{selectedRestaurant.name}</p>
+            <p className="muted">
+              {selectedRestaurant.name} <RatingBadge rating={ratings.get(selectedRestaurant.id)} />
+            </p>
           )}
         </div>
 

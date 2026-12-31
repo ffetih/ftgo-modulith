@@ -102,7 +102,7 @@ class LoginTests {
         .extracting(method -> method.getBeanType().getSimpleName() + "." + method.getMethod().getName())
         .containsExactlyInAnyOrder(
             "RestaurantController.list", "RestaurantController.get", "PaymentController.comeBack",
-            "StripeWebhookController.receive");
+            "StripeWebhookController.receive", "ReviewController.list", "ReviewController.ratings");
   }
 
   private MvcTestResult createConsumer(String token) {

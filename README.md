@@ -30,6 +30,7 @@ Open http://localhost:8094 in two windows, one of them private, and log in with 
 2. **alice** orders something and stays on the page of her order.
 3. **rita** accepts it and cooks, and the page of alice changes by itself.
 4. **carl** starts to work and brings the food.
+5. **alice** says how it was, and everybody sees it at the restaurant.
 
 The page is in `web/` (React). To work on it, keep the application running, and in another terminal:
 `cd web && npm run dev`. It is then on port 5173, and only with the fake login.
@@ -44,6 +45,7 @@ The page is in `web/` (React). To work on it, keep the application running, and 
 | `order` | the order and its states | `consumer`, `restaurant`, `payment` |
 | `courier` | who delivers, and when | `order` |
 | `tracking` | what the consumer sees while waiting | `order`, `payment`, `courier` |
+| `review` | how it was, after the food has arrived | `order`, `courier` |
 
 ```mermaid
 flowchart LR
@@ -54,10 +56,13 @@ flowchart LR
   tracking -. asks and listens .-> order
   tracking -. listens .-> payment
   tracking -. listens .-> courier
+  review -. asks .-> order
+  review -. listens .-> courier
 ```
 
-There is never an arrow back. So `order` does not know that couriers exist, and a new module that only listens changes
-nothing in the others.
+There is never an arrow back, so `order` does not know that couriers exist. `review` came last, and it shows what that is
+good for: it has its own tables and only listens, and the only change in another module was one new
+question to `order`, "from which restaurant is this order of mine?".
 
 Each module writes this into its `package-info.java`, and a test checks it. Each module also has its own schema in the
 database.
@@ -97,6 +102,10 @@ the business.
 | `GET /tracking?order=1&order=2` | consumer and restaurant | many at once, without those of others |
 | `GET /tracking/{orderId}` | consumer and restaurant of the order | all that has happened with it |
 | `GET /tracking/{orderId}/stream` | the same | and again after every change (server-sent events) |
+| `POST /reviews` | consumer | one for each own order, after it has arrived |
+| `GET /reviews/{orderId}` | the same consumer | the own review |
+| `GET /reviews?restaurantId=1` | everybody | the newest reviews, without names |
+| `GET /reviews/ratings?restaurant=1&restaurant=2` | everybody | the averages |
 
 ## Who may do what
 

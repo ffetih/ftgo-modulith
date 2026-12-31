@@ -35,6 +35,13 @@ export function formatDateTime(iso: string): string {
   return dateTimeFormatter.format(date)
 }
 
+const dateFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+export function formatDate(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : dateFormatter.format(date)
+}
+
 export function formatAddress(address: Address): string {
   const parts = [address.street1]
   if (address.street2) parts.push(address.street2)

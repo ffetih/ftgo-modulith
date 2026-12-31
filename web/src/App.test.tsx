@@ -744,6 +744,57 @@ describe('FTGO web application', () => {
     expect(await screen.findByText('Somebody else has just changed this menu')).toBeInTheDocument()
   })
 
+  it('asks for a review when the food has arrived, and only once', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=review-csrf'
+    window.location.hash = '#/orders/7'
+    const { calls } = installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/orders/7') {
+        return {
+          body: {
+            id: 7, consumerId: 1, restaurantId: 3, restaurantName: 'Rita Pasta', state: 'READY',
+            deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' }, lines: [], total: 12,
+            placedAt: '2026-01-01T12:00:00Z', readyBy: null,
+          },
+        }
+      }
+      if (url === '/reviews' && method === 'POST') {
+        return { status: 201, body: { stars: 4, comment: 'Warm', at: '2026-01-01T13:00:00Z' } }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+    await waitFor(() => expect(FakeEventSource.instances.length).toBeGreaterThan(0))
+    const steps: Tracking['steps'] = [{ step: 'ON_THE_WAY', detail: null, at: '2026-01-01T12:30:00Z' }]
+    act(() => FakeEventSource.instances.at(-1)!.emitTracking({ orderId: 7, finished: false, steps }))
+    expect(screen.queryByText('How was Rita Pasta?')).not.toBeInTheDocument()
+    act(() =>
+      FakeEventSource.instances.at(-1)!.emitTracking({
+        orderId: 7,
+        finished: true,
+        steps: [...steps, { step: 'DELIVERED', detail: null, at: '2026-01-01T12:45:00Z' }],
+      }),
+    )
+
+    expect(await screen.findByText('How was Rita Pasta?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Send review' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a number of stars first.')
+    await user.click(screen.getByRole('radio', { name: /4 stars/ }))
+    await user.type(screen.getByLabelText(/Do you want to say more/), 'Warm')
+    await user.click(screen.getByRole('button', { name: 'Send review' }))
+
+    expect(await screen.findByText('Thank you for your review')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send review' })).not.toBeInTheDocument()
+    const sent = calls.find((call) => call.url === '/reviews')!
+    expect(sent.body).toEqual({ orderId: 7, stars: 4, comment: 'Warm' })
+    expect(sent.headers['X-XSRF-TOKEN']).toBe('review-csrf')
+  })
+
   it('opens the same place again after the login', async () => {
     window.location.hash = '#/orders/7'
     render(<LoginLink className="" />)

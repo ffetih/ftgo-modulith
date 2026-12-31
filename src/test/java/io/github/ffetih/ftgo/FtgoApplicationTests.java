@@ -39,7 +39,7 @@ class FtgoApplicationTests {
   @Test
   void givesEveryModuleItsOwnSchema() {
     assertThat(jdbc.sql("select schema_name from information_schema.schemata").query(String.class).list())
-        .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking");
+        .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking", "reviews");
   }
 
   @Test
@@ -85,6 +85,10 @@ class FtgoApplicationTests {
     await().untilAsserted(() -> assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("ada")))
         .bodyJson().extractingPath("$.steps[*].step").asArray().containsExactly(
             "RECEIVED", "PAID", "ACCEPTED", "COURIER_FOUND", "PREPARING", "READY", "ON_THE_WAY", "DELIVERED"));
+    await().untilAsserted(() -> assertThat(post(consumer("ada"), "/reviews", """
+        {"orderId": %s, "stars": 5}""".formatted(id(order)))).hasStatus(HttpStatus.CREATED));
+    assertThat(mvc.get().uri("/reviews/ratings?restaurant=" + id(restaurant)))
+        .bodyJson().extractingPath("$[0].average").isEqualTo(5.0);
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("ocakbasi"))).hasStatusOk();
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);

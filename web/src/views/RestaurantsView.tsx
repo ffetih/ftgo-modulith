@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from
 import { api, ApiError } from '../api'
 import { LoginLink } from '../login'
 import { AddressFields, cleanAddress, EMPTY_ADDRESS } from '../components/AddressFields'
+import { RatingBadge, ReviewList, useRatings } from '../components/Reviews'
 import { EmptyView, ErrorView, InlineAlert, LoadingView } from '../components/StateViews'
 import { formatAddress, formatMoney } from '../format'
 import type { Address, CardToken, Consumer, Restaurant, RestaurantWithMenu } from '../types'
@@ -32,6 +33,7 @@ interface RestaurantsListProps {
 
 export function RestaurantsListView({ onSelect, loggedIn }: RestaurantsListProps) {
   const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null)
+  const ratings = useRatings(restaurants?.map((it) => it.id) ?? [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,6 +90,7 @@ export function RestaurantsListView({ onSelect, loggedIn }: RestaurantsListProps
               <div className="restaurant-card-body">
                 <h2 className="restaurant-card-name">{restaurant.name}</h2>
                 <p className="muted">{formatAddress(restaurant.address)}</p>
+                <RatingBadge rating={ratings.get(restaurant.id)} />
               </div>
               <div className="restaurant-card-footer">
                 <a
@@ -135,6 +138,7 @@ export function RestaurantDetailView({
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const formId = useId()
+  const ratings = useRatings([restaurantId])
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -258,6 +262,7 @@ export function RestaurantDetailView({
                   {restaurant.name}
                 </h1>
                 <p className="muted">{formatAddress(restaurant.address)}</p>
+                <RatingBadge rating={ratings.get(restaurantId)} />
               </div>
             </div>
 
@@ -326,6 +331,7 @@ export function RestaurantDetailView({
                 })}
               </ul>
             )}
+            <ReviewList restaurantId={restaurantId} />
           </div>
 
           {canOrder && (
