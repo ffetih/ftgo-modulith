@@ -61,6 +61,21 @@ decide:
 The issuer is a tenant of [identity-provider](https://github.com/ffetih/identity-provider), which manages the users and
 their roles.
 
+### With the real identity provider
+
+`mvn spring-boot:test-run` uses a fake that gives a token to everybody. With the real one, there is a login page:
+
+```sh
+TENANT_SECRET=... scripts/identity-provider/setup.sh   # once: our client, the roles, and who has them
+
+FTGO_ISSUER=http://id.localtest.me:8080/realms/ftgo mvn spring-boot:test-run
+
+export ALICE=$(scripts/identity-provider/login.py)     # the same for BOB and RITA
+scripts/identity-provider/try.sh                       # who may do what, with real tokens
+```
+
+`setup.sh` uses only the Tenant API. It has no password of Keycloak, and no code here knows that Keycloak exists.
+
 ## How the modules talk
 
 A module calls another one directly when it needs the answer now: `order` asks `restaurant` for the prices.

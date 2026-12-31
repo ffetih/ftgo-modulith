@@ -36,7 +36,7 @@ server:
 ftgo:
   login:
     issuer: ${FTGO_ISSUER:http://id.localtest.me:8080/realms/ftgo}
-    clients: ftgo-modulith
+    clients: ftgo-modulith,ftgo-modulith-cli
   # after the page of the bank
   after-confirmation: /track.html?order={reference}
   stripe:
