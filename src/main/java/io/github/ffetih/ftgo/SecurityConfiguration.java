@@ -10,12 +10,16 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -26,6 +30,7 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authorize
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -47,8 +52,11 @@ import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.WebUtils;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +104,7 @@ class SecurityConfiguration {
         .oauth2Login(login -> login
             .loginPage(START_LOGIN)
             .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
+            .tokenEndpoint(token -> token.accessTokenResponseClient(tokenClient()))
             .userInfoEndpoint(user -> user.oidcUserService(request -> user(request, tokens)))
             // not back to the login page, or a wrong secret sends the browser around in a circle
             .failureHandler((request, response, failure) -> {
@@ -141,6 +150,27 @@ class SecurityConfiguration {
             .clientSecret(login.clientSecret())
             .scope("openid")
             .build()));
+  }
+
+  /**
+   * As the one of Spring, with two differences. It does not wait for ever. And it does not ask for HTTP/2: with plain
+   * HTTP, a proxy can pass only half of this question on, and then the answer never comes.
+   */
+  private static RestClientAuthorizationCodeTokenResponseClient tokenClient() {
+    var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(Duration.ofSeconds(2))
+        .build());
+    requests.setReadTimeout(Duration.ofSeconds(10));
+    var client = new RestClientAuthorizationCodeTokenResponseClient();
+    client.setRestClient(RestClient.builder()
+        .requestFactory(requests)
+        .configureMessageConverters(converters -> converters
+            .addCustomConverter(new FormHttpMessageConverter())
+            .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
+        .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+        .build());
+    return client;
   }
 
   /** The roles are only in the access token. So we check it as if a program had sent it, and keep the same roles. */

@@ -125,6 +125,11 @@ public class FakeIdentityProvider implements AutoCloseable {
   /** A code works once, and only for who knows the secret. */
   private void tokens(HttpExchange exchange) throws IOException {
     var form = parameters(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+    if (exchange.getRequestHeaders().containsKey("Upgrade")) {
+      // the real one behind its proxy does not understand this question for HTTP/2
+      exchange.sendResponseHeaders(400, -1);
+      return;
+    }
     var secret = "Basic " + Base64.getEncoder()
         .encodeToString((CLIENT + ":" + CLIENT_SECRET).getBytes(StandardCharsets.UTF_8));
     if (!secret.equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
