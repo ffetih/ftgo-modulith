@@ -1,0 +1,90 @@
+package io.github.ffetih.ftgo.restaurant;
+
+import io.github.ffetih.ftgo.shared.Address;
+import io.github.ffetih.ftgo.shared.Money;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.List;
+
+@RestController
+@RequestMapping("/restaurants")
+class RestaurantController {
+
+  private final RestaurantRepository repository;
+
+  RestaurantController(RestaurantRepository repository) {
+    this.repository = repository;
+  }
+
+  @PostMapping
+  ResponseEntity<RestaurantResponse> create(@Valid @RequestBody NewRestaurant request) {
+    var restaurant = new Restaurant(request.name(), request.address(), toMenu(request.menu()));
+    var saved = repository.save(restaurant).toDetails();
+    return ResponseEntity.created(URI.create("/restaurants/" + saved.id())).body(RestaurantResponse.of(saved));
+  }
+
+  @GetMapping("/{id}")
+  ResponseEntity<RestaurantResponse> get(@PathVariable("id") long id) {
+    return ResponseEntity.of(repository.findById(id).map(Restaurant::toDetails).map(RestaurantResponse::of));
+  }
+
+  @PutMapping("/{id}/menu")
+  RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request) {
+    var restaurant = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    restaurant.replaceMenu(toMenu(request.menu()));
+    repository.save(restaurant);
+    return RestaurantResponse.of(restaurant.toDetails());
+  }
+
+  private static List<MenuItem> toMenu(List<Item> items) {
+    if (items.stream().map(Item::id).distinct().count() < items.size()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Two items of the menu have the same id");
+    }
+    return items.stream().map(item -> new MenuItem(item.id(), item.name(), new Money(item.price()))).toList();
+  }
+
+  record NewRestaurant(
+      @NotBlank @Size(max = 200) String name,
+      @NotNull @Valid Address address,
+      @NotEmpty List<@NotNull @Valid Item> menu) {
+  }
+
+  record NewMenu(@NotEmpty List<@NotNull @Valid Item> menu) {
+  }
+
+  record Item(
+      @NotBlank @Size(max = 50) String id,
+      @NotBlank @Size(max = 200) String name,
+      @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal price) {
+  }
+
+  record RestaurantResponse(long id, String name, Address address, List<Item> menu) {
+
+    static RestaurantResponse of(RestaurantDetails restaurant) {
+      var items = restaurant.menu().stream()
+          .map(item -> new Item(item.id(), item.name(), item.price().amount()))
+          .toList();
+      return new RestaurantResponse(restaurant.id(), restaurant.name(), restaurant.address(), items);
+    }
+
+  }
+
+}

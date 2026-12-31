@@ -1,0 +1,54 @@
+package io.github.ffetih.ftgo.restaurant;
+
+import io.github.ffetih.ftgo.shared.Address;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(schema = "restaurants", name = "restaurants")
+class Restaurant {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  private String name;
+
+  @Embedded
+  private Address address;
+
+  @ElementCollection
+  @CollectionTable(schema = "restaurants", name = "menu_items", joinColumns = @JoinColumn(name = "restaurant_id"))
+  @OrderBy("id")
+  private List<MenuItem> menu = new ArrayList<>();
+
+  protected Restaurant() {
+  }
+
+  Restaurant(String name, Address address, List<MenuItem> menu) {
+    this.name = name;
+    this.address = address;
+    this.menu.addAll(menu);
+  }
+
+  void replaceMenu(List<MenuItem> newMenu) {
+    menu.clear();
+    menu.addAll(newMenu);
+  }
+
+  RestaurantDetails toDetails() {
+    return new RestaurantDetails(id, name, address, List.copyOf(menu));
+  }
+
+}

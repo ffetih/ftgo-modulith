@@ -21,7 +21,18 @@ microservices is in [ftgo-application](https://github.com/ffetih/ftgo-applicatio
 Each module writes this into its `package-info.java`, and a test checks it. Each module also has its own schema in the
 database.
 
-Today the modules are empty. This is the frame.
+`shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
+the business.
+
+`consumer` and `restaurant` are ready. The other modules are still empty.
+
+| Request | What it does |
+|---|---|
+| `POST /consumers` | a new consumer |
+| `GET /consumers/{id}` | one consumer |
+| `POST /restaurants` | a new restaurant with its menu |
+| `GET /restaurants/{id}` | one restaurant with its menu |
+| `PUT /restaurants/{id}/menu` | a new menu in place of the old one |
 
 ## Start
 

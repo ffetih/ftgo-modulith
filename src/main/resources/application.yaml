@@ -10,3 +10,6 @@ spring:
     hibernate:
       # Flyway creates the tables, Hibernate only checks them
       ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true

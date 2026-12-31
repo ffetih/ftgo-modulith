@@ -1,0 +1,132 @@
+package io.github.ffetih.ftgo.restaurant;
+
+import io.github.ffetih.ftgo.TestDatabase;
+import io.github.ffetih.ftgo.shared.Address;
+import io.github.ffetih.ftgo.shared.Money;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Starts only this module. */
+@ApplicationModuleTest
+@AutoConfigureMockMvc
+@Import(TestDatabase.class)
+class RestaurantModuleTests {
+
+  private static final Address ADDRESS = new Address("Istiklal 1", null, "Istanbul", null, "34430");
+
+  private static final MenuItem LENTIL_SOUP = new MenuItem("1", "Lentil soup", Money.of("4.50"));
+
+  private static final MenuItem ADANA_KEBAB = new MenuItem("2", "Adana kebab", Money.of("12.50"));
+
+  @Autowired
+  private MockMvcTester mvc;
+
+  @Autowired
+  private Restaurants restaurants;
+
+  @Autowired
+  private RestaurantRepository repository;
+
+  @Test
+  void createsARestaurantAndReadsItBack() {
+    var created = mvc.post().uri("/restaurants").contentType(MediaType.APPLICATION_JSON)
+        .content("""
+            {
+              "name": "Ocakbasi",
+              "address": {"street1": "Istiklal 1", "city": "Istanbul", "zip": "34430"},
+              "menu": [
+                {"id": "1", "name": "Lentil soup", "price": 4.5},
+                {"id": "2", "name": "Adana kebab", "price": 12.50}
+              ]
+            }""")
+        .exchange();
+
+    assertThat(created).hasStatus(HttpStatus.CREATED);
+    assertThat(mvc.get().uri(created.getResponse().getHeader("Location")))
+        .hasStatusOk()
+        .bodyJson()
+        .isLenientlyEqualTo("""
+            {
+              "name": "Ocakbasi",
+              "address": {"street1": "Istiklal 1", "city": "Istanbul", "zip": "34430"},
+              "menu": [
+                {"id": "1", "name": "Lentil soup", "price": 4.50},
+                {"id": "2", "name": "Adana kebab", "price": 12.50}
+              ]
+            }""");
+  }
+
+  @Test
+  void replacesTheMenu() {
+    long id = saveRestaurant();
+    var before = restaurants.get(id);
+
+    // item 1 gets a new price, item 2 goes, item 3 is new
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", id).contentType(MediaType.APPLICATION_JSON)
+        .content("""
+            {"menu": [
+              {"id": "1", "name": "Lentil soup", "price": 5.00},
+              {"id": "3", "name": "Baklava", "price": 6.00}
+            ]}"""))
+        .hasStatusOk();
+
+    assertThat(restaurants.get(id).menu()).containsExactly(
+        new MenuItem("1", "Lentil soup", Money.of("5.00")),
+        new MenuItem("3", "Baklava", Money.of("6.00")));
+    // who has read the restaurant before keeps the old price
+    assertThat(before.item("1").price()).isEqualTo(Money.of("4.50"));
+  }
+
+  @Test
+  void refusesAMenuWithTheSameIdTwice() {
+    assertThat(mvc.put().uri("/restaurants/{id}/menu", saveRestaurant()).contentType(MediaType.APPLICATION_JSON)
+        .content("""
+            {"menu": [
+              {"id": "1", "name": "Lentil soup", "price": 5.00},
+              {"id": "1", "name": "Baklava", "price": 6.00}
+            ]}"""))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+  }
+
+  @Test
+  void refusesAWrongPrice() {
+    long id = saveRestaurant();
+    for (var price : List.of("-1", "0.001", "null")) {
+      assertThat(mvc.put().uri("/restaurants/{id}/menu", id).contentType(MediaType.APPLICATION_JSON)
+          .content("""
+              {"menu": [{"id": "1", "name": "Lentil soup", "price": %s}]}""".formatted(price)))
+          .as("price %s", price)
+          .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  @Test
+  void doesNotFindAnUnknownRestaurant() {
+    assertThat(mvc.get().uri("/restaurants/999999")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThatThrownBy(() -> restaurants.get(999999)).isInstanceOf(RestaurantNotFoundException.class);
+  }
+
+  @Test
+  void doesNotFindAnItemThatIsNotOnTheMenu() {
+    var restaurant = restaurants.get(saveRestaurant());
+
+    assertThat(restaurant.item("2")).isEqualTo(ADANA_KEBAB);
+    assertThatThrownBy(() -> restaurant.item("9")).isInstanceOf(MenuItemNotFoundException.class);
+  }
+
+  private long saveRestaurant() {
+    return repository.save(new Restaurant("Ocakbasi", ADDRESS, List.of(LENTIL_SOUP, ADANA_KEBAB))).toDetails().id();
+  }
+
+}
