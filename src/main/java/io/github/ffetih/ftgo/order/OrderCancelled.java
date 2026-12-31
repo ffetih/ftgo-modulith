@@ -1,4 +1,7 @@
 package io.github.ffetih.ftgo.order;
 
-public record OrderCancelled(long orderId) {
+import java.time.Instant;
+
+/** Nobody wants this order any more. Money that is already paid goes back. */
+public record OrderCancelled(long orderId, Instant at) {
 }

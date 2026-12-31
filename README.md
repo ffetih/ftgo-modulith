@@ -24,8 +24,6 @@ database.
 `shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of
 the business.
 
-`tracking` is still empty, the others are ready.
-
 | Request | What it does |
 |---|---|
 | `POST /consumers` | a new consumer |
@@ -47,6 +45,8 @@ the business.
 | `GET /deliveries/{orderId}` | the delivery of one order |
 | `POST /deliveries/{orderId}/picked-up` | possible when the kitchen is done |
 | `POST /deliveries/{orderId}/delivered` | the consumer has it, the courier is free again |
+| `GET /tracking/{orderId}` | all that has happened with one order |
+| `GET /tracking/{orderId}/stream` | the same, and again after every change (server-sent events) |
 
 ## How the modules talk
 
@@ -87,6 +87,15 @@ There are three providers:
 
 For the webhooks of the real Stripe, run `stripe listen --all-snapshot --forward-to localhost:8080/payments/webhooks/stripe`
 and start the application with the secret that it prints, as `STRIPE_WEBHOOK_SECRET`. It also works without webhooks.
+
+## Live tracking
+
+Open `http://localhost:8080/track.html?order=1`. The page changes by itself, from the payment to the door.
+
+`tracking` only listens to the events of `order`, `payment` and `courier`, and none of them knows about it. It always
+sends the whole story of an order and not only the news, so a browser that was away for a moment misses nothing.
+
+There is no login in this example yet. Everybody can see every order.
 
 ## License
 

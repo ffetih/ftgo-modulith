@@ -10,5 +10,6 @@ public record OrderAccepted(
     String restaurantName,
     Address restaurantAddress,
     Address deliveryAddress,
-    Instant readyBy) {
+    Instant readyBy,
+    Instant at) {
 }

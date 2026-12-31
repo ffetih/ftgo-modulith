@@ -48,6 +48,7 @@ class OrderService {
     consumers.checkOrder(consumerId, order.getTotal());
     repository.save(order);
     payments.request(order.getId(), order.getTotal(), cardToken);
+    events.publishEvent(new OrderReceived(order.getId(), restaurant.name(), order.getPlacedAt()));
     return order;
   }
 
@@ -75,22 +76,26 @@ class OrderService {
     var order = change(orderId, it -> it.accept(readyBy));
     var restaurant = restaurants.get(order.getRestaurantId());
     events.publishEvent(new OrderAccepted(orderId, restaurant.name(), restaurant.address(),
-        order.getDeliveryAddress(), readyBy));
+        order.getDeliveryAddress(), readyBy, Instant.now()));
     return order;
   }
 
   public Order startPreparing(long orderId) {
-    return change(orderId, Order::startPreparing);
+    var order = change(orderId, Order::startPreparing);
+    events.publishEvent(new OrderPreparationStarted(orderId, Instant.now()));
+    return order;
   }
 
   public Order finishPreparing(long orderId) {
-    return change(orderId, Order::finishPreparing);
+    var order = change(orderId, Order::finishPreparing);
+    events.publishEvent(new OrderReady(orderId, Instant.now()));
+    return order;
   }
 
   public Order cancel(long orderId) {
     var order = change(orderId, Order::cancel);
     payments.cancel(orderId);
-    events.publishEvent(new OrderCancelled(orderId));
+    events.publishEvent(new OrderCancelled(orderId, Instant.now()));
     return order;
   }
 

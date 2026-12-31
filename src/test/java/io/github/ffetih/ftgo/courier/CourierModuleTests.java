@@ -94,7 +94,7 @@ class CourierModuleTests {
     var courierId = courierOnDuty();
     dispatcher.add(accepted(1, EARLY));
 
-    scenario.publish(new OrderCancelled(1))
+    scenario.publish(new OrderCancelled(1, EARLY))
         .andWaitForStateChange(() -> stateOfDelivery(1), state -> state == DeliveryState.CANCELLED)
         .andVerify(state -> assertThat(stateOfCourier(courierId)).isEqualTo(CourierState.FREE));
   }
@@ -171,7 +171,7 @@ class CourierModuleTests {
 
   private static OrderAccepted accepted(long orderId, Instant readyBy) {
     return new OrderAccepted(orderId, "Ocakbasi", new Address("Istiklal 1", null, "Istanbul", null, "34430"),
-        new Address("Bagdat 5", null, "Istanbul", null, "34710"), readyBy);
+        new Address("Bagdat 5", null, "Istanbul", null, "34710"), readyBy, EARLY);
   }
 
 }

@@ -3,6 +3,7 @@ package io.github.ffetih.ftgo.courier;
 import io.github.ffetih.ftgo.order.OrderAccepted;
 import io.github.ffetih.ftgo.order.OrderState;
 import io.github.ffetih.ftgo.order.Orders;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +28,15 @@ class Dispatcher {
 
   private final JdbcClient jdbc;
 
-  Dispatcher(CourierRepository couriers, DeliveryRepository deliveries, Orders orders, JdbcClient jdbc) {
+  private final ApplicationEventPublisher events;
+
+  Dispatcher(CourierRepository couriers, DeliveryRepository deliveries, Orders orders, JdbcClient jdbc,
+      ApplicationEventPublisher events) {
     this.couriers = couriers;
     this.deliveries = deliveries;
     this.orders = orders;
     this.jdbc = jdbc;
+    this.events = events;
   }
 
   /** The same event can come twice, and it can come after the order was cancelled. */
@@ -78,6 +83,7 @@ class Dispatcher {
       throw new NotPossibleException("The kitchen is not done with order " + orderId);
     }
     delivery.pickUp();
+    events.publishEvent(new DeliveryPickedUp(orderId, Instant.now()));
     return delivery;
   }
 
@@ -85,6 +91,7 @@ class Dispatcher {
     lock();
     var delivery = delivery(orderId);
     delivery.deliver();
+    events.publishEvent(new DeliveryArrived(orderId, Instant.now()));
     release(delivery);
     dispatch();
     return delivery;
@@ -100,6 +107,8 @@ class Dispatcher {
       }
       delivery.get().assignTo(courier.get().getId());
       courier.get().takeDelivery();
+      events.publishEvent(
+          new DeliveryAssigned(delivery.get().getOrderId(), courier.get().getFirstName(), Instant.now()));
     }
   }
 

@@ -46,17 +46,23 @@ class PaymentResults {
       return;
     }
     switch (payment.getState()) {
-      case PAID -> events.publishEvent(new PaymentReceived(payment.getReference()));
-      case DECLINED -> events.publishEvent(new PaymentDeclined(payment.getReference()));
+      case PAID -> events.publishEvent(new PaymentReceived(payment.getReference(), Instant.now()));
+      case DECLINED -> events.publishEvent(new PaymentDeclined(payment.getReference(), Instant.now()));
       case REFUNDING -> events.publishEvent(new RefundRequested(paymentId));
+      case NEEDS_CONFIRMATION -> events.publishEvent(
+          new PaymentConfirmationNeeded(payment.getReference(), payment.getConfirmationUrl(), Instant.now()));
       default -> {
-        // NEEDS_CONFIRMATION and CANCELLED: nobody has to do anything now
+        // CANCELLED: nobody waits for this answer any more
       }
     }
   }
 
   public void refunded(UUID paymentId) {
-    repository.findById(paymentId).orElseThrow().refunded();
+    var payment = repository.findById(paymentId).orElseThrow();
+    if (payment.getState() == PaymentState.REFUNDING) {
+      payment.refunded();
+      events.publishEvent(new PaymentRefunded(payment.getReference(), Instant.now()));
+    }
   }
 
   /** Something has happened at the bank. We do not believe what we hear, we ask the provider. */

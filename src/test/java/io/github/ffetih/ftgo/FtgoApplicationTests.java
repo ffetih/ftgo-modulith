@@ -76,6 +76,10 @@ class FtgoApplicationTests {
     assertThat(post(delivery + "/delivered", "")).hasStatusOk();
 
     assertThat(mvc.get().uri(courier)).bodyJson().extractingPath("$.state").isEqualTo("FREE");
+    // every module has told its part of the story
+    await().untilAsserted(() -> assertThat(mvc.get().uri("/tracking/" + id(order)))
+        .bodyJson().extractingPath("$.steps[*].step").asArray().containsExactly(
+            "RECEIVED", "PAID", "ACCEPTED", "COURIER_FOUND", "PREPARING", "READY", "ON_THE_WAY", "DELIVERED"));
   }
 
   private String create(String uri, String body) {

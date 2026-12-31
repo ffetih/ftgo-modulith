@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your order</title>
+  <style>
+    :root { color-scheme: light dark; --line: light-dark(#d5d5d5, #444); --quiet: light-dark(#666, #aaa); --now: #2e8b57; }
+    body { font: 1.05rem/1.5 system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem; }
+    ol { list-style: none; padding: 0; margin: 2rem 0; }
+    li { position: relative; padding: 0 0 1.4rem 2rem; border-left: 2px solid var(--line); margin-left: .5rem; }
+    li:last-child { border-color: transparent; padding-bottom: 0; font-weight: 600; }
+    li::before { content: ""; position: absolute; left: -.5rem; top: .35rem; width: .85rem; height: .85rem;
+      border-radius: 50%; background: var(--line); }
+    li:last-child::before { background: var(--now); }
+    time { display: block; font-size: .85rem; font-weight: 400; color: var(--quiet); }
+    a.button { display: inline-block; margin-top: .5rem; padding: .5rem 1rem; border-radius: .4rem;
+      background: var(--now); color: white; text-decoration: none; }
+    #connection { color: var(--quiet); font-size: .9rem; }
+  </style>
+</head>
+<body>
+<h1 id="title">Your order</h1>
+<p id="connection" role="status">Connecting…</p>
+<ol id="steps" aria-live="polite"></ol>
+
+<script>
+  const text = {
+    RECEIVED: detail => `${detail} has your order`,
+    CONFIRMATION_NEEDED: () => 'Your bank wants a confirmation',
+    PAID: () => 'Paid',
+    PAYMENT_DECLINED: () => 'The payment was not possible',
+    ACCEPTED: detail => `The restaurant says it is ready at ${time(detail)}`,
+    COURIER_FOUND: detail => `${detail} will bring it`,
+    PREPARING: () => 'The kitchen is working on it',
+    READY: () => 'The food is ready',
+    ON_THE_WAY: () => 'On the way to you',
+    DELIVERED: () => 'Delivered. Enjoy!',
+    CANCELLED: () => 'Cancelled',
+    MONEY_BACK: () => 'Your money is on its way back',
+  };
+  const time = at => new Date(at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  const element = id => document.getElementById(id);
+
+  function show(tracking) {
+    element('steps').replaceChildren(...tracking.steps.map((step, index) => {
+      const item = document.createElement('li');
+      item.append(text[step.step]?.(step.detail) ?? step.step);
+      const at = document.createElement('time');
+      at.dateTime = step.at;
+      at.textContent = time(step.at);
+      item.append(at);
+      const isLast = index === tracking.steps.length - 1;
+      if (step.step === 'CONFIRMATION_NEEDED' && isLast && /^https?:/.test(step.detail)) {
+        const link = document.createElement('a');
+        link.className = 'button';
+        link.href = step.detail;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Go to my bank';
+        item.append(link);
+      }
+      return item;
+    }));
+  }
+
+  const order = new URLSearchParams(location.search).get('order');
+  if (/^\d+$/.test(order ?? '')) {
+    element('title').textContent = `Order ${order}`;
+    const stream = new EventSource(`/tracking/${order}/stream`);
+    stream.onopen = () => element('connection').textContent = 'Live';
+    // the browser connects again by itself
+    stream.onerror = () => element('connection').textContent = 'Connecting again…';
+    stream.addEventListener('tracking', event => {
+      const tracking = JSON.parse(event.data);
+      show(tracking);
+      if (tracking.finished) {
+        stream.close();
+        element('connection').textContent = '';
+      }
+    });
+  } else {
+    element('connection').textContent = 'Open this page with the number of an order: track.html?order=1';
+  }
+</script>
+</body>
+</html>

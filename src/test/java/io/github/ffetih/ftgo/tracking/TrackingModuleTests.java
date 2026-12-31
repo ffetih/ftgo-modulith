@@ -1,0 +1,145 @@
+package io.github.ffetih.ftgo.tracking;
+
+import io.github.ffetih.ftgo.TestDatabase;
+import io.github.ffetih.ftgo.courier.DeliveryArrived;
+import io.github.ffetih.ftgo.order.OrderCancelled;
+import io.github.ffetih.ftgo.order.OrderReceived;
+import io.github.ffetih.ftgo.payment.PaymentReceived;
+import io.github.ffetih.ftgo.payment.PaymentRefunded;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+/** Starts only this module. The test says what the other modules would say. */
+@ApplicationModuleTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(TestDatabase.class)
+class TrackingModuleTests {
+
+  private static final Instant START = Instant.parse("2027-01-01T18:00:00Z");
+
+  private final HttpClient http = HttpClient.newHttpClient();
+
+  @LocalServerPort
+  private int port;
+
+  @Autowired
+  private TrackingRepository repository;
+
+  @Autowired
+  private JdbcClient jdbc;
+
+  @Autowired
+  private ApplicationEventPublisher events;
+
+  @Autowired
+  private TransactionTemplate transaction;
+
+  @BeforeEach
+  void startWithNothing() {
+    jdbc.sql("delete from tracking.steps").update();
+  }
+
+  @Test
+  void tellsTheStoryInTheRightOrder() {
+    publish(new PaymentReceived(1, START.plusSeconds(5)));
+    waitForSteps(1, Step.PAID);
+
+    publish(new OrderReceived(1, "Ocakbasi", START));
+
+    waitForSteps(1, Step.RECEIVED, Step.PAID);
+  }
+
+  @Test
+  void knowsEveryStepOnlyOnce() {
+    assertThat(repository.add(1, Step.RECEIVED, "Ocakbasi", START)).isTrue();
+    assertThat(repository.add(1, Step.RECEIVED, "Ocakbasi", START)).isFalse();
+
+    waitForSteps(1, Step.RECEIVED);
+  }
+
+  @Test
+  void waitsForTheMoneyAfterACancel() {
+    publish(new PaymentReceived(1, START));
+    publish(new OrderCancelled(1, START.plusSeconds(5)));
+    waitForSteps(1, Step.PAID, Step.CANCELLED);
+    assertThat(repository.find(1).finished()).isFalse();
+
+    publish(new PaymentRefunded(1, START.plusSeconds(6)));
+    waitForSteps(1, Step.PAID, Step.CANCELLED, Step.MONEY_BACK);
+    assertThat(repository.find(1).finished()).isTrue();
+  }
+
+  @Test
+  void tellsTheBrowserAtOnce() throws Exception {
+    var pictures = new CopyOnWriteArrayList<String>();
+    var stream = listen(1, pictures);
+    await().untilAsserted(() -> assertThat(pictures).hasSize(1));
+    assertThat(pictures.getFirst()).contains("\"steps\":[]");
+
+    publish(new OrderReceived(1, "Ocakbasi", START));
+    await().untilAsserted(() -> assertThat(pictures.getLast()).contains("Ocakbasi"));
+
+    // another order is not our business
+    publish(new OrderReceived(2, "Pizzeria", START));
+    waitForSteps(2, Step.RECEIVED);
+
+    publish(new DeliveryArrived(1, START.plusSeconds(1800)));
+
+    // the stream ends when the story ends, and the last picture has all of it
+    stream.get(10, TimeUnit.SECONDS);
+    assertThat(pictures.getLast()).contains("Ocakbasi", "DELIVERED", "\"finished\":true");
+    assertThat(pictures).noneMatch(picture -> picture.contains("Pizzeria"));
+  }
+
+  @Test
+  void tellsEverythingToABrowserThatComesLate() throws Exception {
+    publish(new OrderReceived(1, "Ocakbasi", START));
+    publish(new DeliveryArrived(1, START.plusSeconds(1800)));
+    waitForSteps(1, Step.RECEIVED, Step.DELIVERED);
+
+    var pictures = new CopyOnWriteArrayList<String>();
+    listen(1, pictures).get(10, TimeUnit.SECONDS);
+
+    assertThat(pictures).hasSize(1);
+    assertThat(pictures.getFirst()).contains("Ocakbasi", "DELIVERED");
+  }
+
+  private CompletableFuture<Void> listen(long orderId, List<String> pictures) {
+    var uri = URI.create("http://localhost:" + port + "/tracking/" + orderId + "/stream");
+    return http.sendAsync(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofLines())
+        .thenAcceptAsync(response -> response.body()
+            .filter(line -> line.startsWith("data:"))
+            .forEach(pictures::add));
+  }
+
+  private void publish(Object event) {
+    transaction.executeWithoutResult(status -> events.publishEvent(event));
+  }
+
+  private void waitForSteps(long orderId, Step... steps) {
+    await().untilAsserted(() -> assertThat(repository.find(orderId).steps())
+        .extracting(Tracking.Entry::step)
+        .containsExactly(steps));
+  }
+
+}
