@@ -17,10 +17,16 @@
     a.button { display: inline-block; margin-top: .5rem; padding: .5rem 1rem; border-radius: .4rem;
       background: var(--now); color: white; text-decoration: none; }
     #connection { color: var(--quiet); font-size: .9rem; }
+    header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+    header button { font: inherit; font-size: .9rem; border: 0; background: none; color: var(--quiet);
+      text-decoration: underline; cursor: pointer; }
   </style>
 </head>
 <body>
-<h1 id="title">Your order</h1>
+<header>
+  <h1 id="title">Your order</h1>
+  <form id="logout" method="post" action="/logout"><input type="hidden" name="_csrf"><button>Log out</button></form>
+</header>
 <p id="connection" role="status">Connecting…</p>
 <ol id="steps" aria-live="polite"></ol>
 
@@ -72,13 +78,33 @@
     }
   }
 
+  // only a page of ours can read this cookie, so it shows the server that the click was here
+  element('logout').addEventListener('submit', event => {
+    event.target.elements._csrf.value = document.cookie.match(/(?:^|; )FTGO_CSRF=([^;]*)/)?.[1] ?? '';
+  });
+
+  // a stream that is refused does not say why, so ask in the normal way
+  async function explain() {
+    const answer = await fetch(`/tracking/${order}`);
+    if (answer.status === 401) {
+      location.reload(); // the login is over, and the page asks for a new one
+    } else {
+      element('connection').textContent = answer.ok ? 'Please load this page again' : 'You have no order with this number';
+    }
+  }
+
   const order = new URLSearchParams(location.search).get('order');
   if (/^\d+$/.test(order ?? '')) {
     element('title').textContent = `Order ${order}`;
     const stream = new EventSource(`/tracking/${order}/stream`);
     stream.onopen = () => element('connection').textContent = 'Live';
-    // the browser connects again by itself
-    stream.onerror = () => element('connection').textContent = 'Connecting again…';
+    stream.onerror = () => {
+      element('connection').textContent = 'Connecting again…';
+      // mostly the browser does this by itself, but not after a refusal
+      if (stream.readyState === EventSource.CLOSED) {
+        explain().catch(() => {});
+      }
+    };
     stream.addEventListener('tracking', event => {
       const tracking = JSON.parse(event.data);
       show(tracking);

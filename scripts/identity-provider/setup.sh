@@ -24,6 +24,22 @@ create() {
 }
 
 create clients '{"clientId":"ftgo-modulith-cli","displayName":"FTGO modulith, for the terminal","type":"PUBLIC_PKCE","redirectUris":["http://localhost:8765/callback"]}' "client ftgo-modulith-cli"
+
+# The login in the browser happens on the server, so this client has a secret. It goes only into .env, which git ignores.
+ENV_FILE=$(cd "$(dirname "$0")/../.." && pwd)/.env
+create clients '{"clientId":"ftgo-modulith","displayName":"FTGO modulith","type":"WEB_CONFIDENTIAL","redirectUris":["http://localhost:8094/login/oauth2/code/ftgo"],"postLogoutRedirectUris":["http://localhost:8094/"]}' "client ftgo-modulith"
+secret=$(jq -r '.clientSecret // empty' "$body")
+if [ -z "$secret" ] && ! grep -qs '^FTGO_CLIENT_SECRET=.' "$ENV_FILE"; then
+  # it is shown only once, so when we do not have it any more we need a new one
+  secret=$(curl -fsS -X POST "$API/clients/ftgo-modulith/credentials/rotate" -H "Authorization: Bearer $TOKEN" |
+    jq -r .clientSecret)
+fi
+if [ -n "$secret" ]; then
+  others=$(grep -vsE '^FTGO_(ISSUER|CLIENT_SECRET)=' "$ENV_FILE" || true)
+  (umask 077; printf '%s\n' ${others:+"$others"} "FTGO_ISSUER=$BASE/realms/ftgo" "FTGO_CLIENT_SECRET=$secret" > "$ENV_FILE")
+  echo "         its secret is in .env"
+fi
+
 create roles '{"name":"consumer","description":"Orders food"}' "role consumer"
 create roles '{"name":"restaurant","description":"Runs a restaurant"}' "role restaurant"
 create roles '{"name":"courier","description":"Brings the food"}' "role courier"

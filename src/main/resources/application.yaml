@@ -32,11 +32,23 @@ spring:
 server:
   # 8080 is the door of the identity provider, and ftgo-application uses 8081 to 8089
   port: 8094
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        # all applications on localhost share their cookies, the port makes no difference
+        name: FTGO_SESSION
+        http-only: true
+        # another page cannot send it with a POST, but the way back from the login and from the bank works
+        same-site: lax
 
 ftgo:
   login:
     issuer: ${FTGO_ISSUER:http://id.localtest.me:8080/realms/ftgo}
     clients: ftgo-modulith,ftgo-modulith-cli
+    # for the login in the browser. The secret never belongs into a file of the repository.
+    client-id: ftgo-modulith
+    client-secret: ${FTGO_CLIENT_SECRET:}
   # after the page of the bank
   after-confirmation: /track.html?order={reference}
   stripe:

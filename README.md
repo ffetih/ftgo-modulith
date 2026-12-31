@@ -50,7 +50,7 @@ the business.
 
 ## Who may do what
 
-Every request needs a token of an OpenID Connect provider. We know only the address of the issuer, and three things
+Every request needs a login at an OpenID Connect provider. We know only the address of the issuer, and three things
 decide:
 
 1. **The token**: is it from our issuer, for our client, and still good? `SecurityConfiguration` checks it for all.
@@ -58,17 +58,29 @@ decide:
 3. **The owner**: is this my order? Only the module knows this. Somebody else's order is `404` and not `403`, so nobody
    learns which numbers exist.
 
+There are two ways in, and after that the rules are the same:
+
+| | What it sends | Where the token is |
+|---|---|---|
+| A program | the token, with every request | in the program |
+| A browser | a session cookie that no script can read | on the server, the browser never sees it |
+
+A browser also sends its cookie when another page asks for it. So every change needs a second value, which only our own
+pages can read (CSRF). A request with a token does not need this. The roles are read at the login and stay as they are
+until the session ends, 30 minutes after the last request.
+
 The issuer is a tenant of [identity-provider](https://github.com/ffetih/identity-provider), which manages the users and
 their roles.
 
 ### With the real identity provider
 
-`mvn spring-boot:test-run` uses a fake that gives a token to everybody. With the real one, there is a login page:
+`mvn spring-boot:test-run` uses a fake: you click on a name, and nobody asks for a password. With the real one:
 
 ```sh
-TENANT_SECRET=... scripts/identity-provider/setup.sh   # once: our client, the roles, and who has them
+TENANT_SECRET=... scripts/identity-provider/setup.sh   # once: our clients, the roles, and who has them
 
-FTGO_ISSUER=http://id.localtest.me:8080/realms/ftgo mvn spring-boot:test-run
+set -a; . ./.env; set +a                               # the issuer and our secret, setup.sh wrote them
+mvn spring-boot:test-run
 
 export ALICE=$(scripts/identity-provider/login.py)     # the same for BOB and RITA
 scripts/identity-provider/try.sh                       # who may do what, with real tokens
@@ -122,13 +134,14 @@ and start the application with the secret that it prints, as `STRIPE_WEBHOOK_SEC
 
 ## Live tracking
 
-Open `http://localhost:8094/track.html?order=1`. The page changes by itself, from the payment to the door.
+Open `http://localhost:8094/track.html?order=1` and log in as who ordered. The page changes by itself, from the payment
+to the door.
 
 `tracking` only listens to the events of `order`, `payment` and `courier`, and none of them knows about it. It always
 sends the whole story of an order and not only the news, so a browser that was away for a moment misses nothing.
 
-The page does not work with the login yet, because a browser cannot send a token with server-sent events. The stream works
-with `curl -N`.
+A browser cannot send a token with server-sent events, but it always sends its cookie. That is one more reason for the
+login on the server. With a token, the stream works too: `curl -N`.
 
 ## License
 

@@ -57,6 +57,7 @@ class LoginTests {
   @Test
   void refusesWhoHasNone() {
     assertThat(mvc.get().uri("/consumers/1")).hasStatus(HttpStatus.UNAUTHORIZED);
+    assertThat(mvc.post().uri("/consumers")).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(createConsumer("nonsense")).hasStatus(HttpStatus.UNAUTHORIZED);
   }
 
