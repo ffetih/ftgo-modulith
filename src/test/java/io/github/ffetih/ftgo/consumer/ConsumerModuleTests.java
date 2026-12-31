@@ -48,6 +48,16 @@ class ConsumerModuleTests {
   }
 
   @Test
+  void findsMeWithoutANumber() {
+    assertThat(mvc.get().uri("/consumers/me").with(consumer("zeynep"))).hasStatus(HttpStatus.NOT_FOUND);
+
+    var id = repository.save(new Consumer("zeynep", "Zeynep", "Kaya")).getId();
+
+    assertThat(mvc.get().uri("/consumers/me").with(consumer("zeynep")))
+        .bodyJson().extractingPath("$.id").isEqualTo(id.intValue());
+  }
+
+  @Test
   void refusesAConsumerWithoutAName() {
     assertThat(mvc.post().uri("/consumers").with(consumer("ada")).contentType(MediaType.APPLICATION_JSON)
         .content("""

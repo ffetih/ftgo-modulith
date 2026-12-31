@@ -5,6 +5,7 @@ import io.github.ffetih.ftgo.payment.Payments;
 import io.github.ffetih.ftgo.restaurant.Restaurants;
 import io.github.ffetih.ftgo.shared.Address;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,8 @@ import java.util.function.Predicate;
 @Service
 @Transactional
 class OrderService {
+
+  private static final Limit LONGEST_LIST = Limit.of(50);
 
   private final OrderRepository repository;
 
@@ -56,6 +59,25 @@ class OrderService {
   @Transactional(readOnly = true)
   public Order get(long orderId, String userId) {
     return find(orderId, order -> isConsumer(order, userId) || isRestaurant(order, userId));
+  }
+
+  /** The newest first. */
+  @Transactional(readOnly = true)
+  public List<Order> ofConsumer(String userId) {
+    return consumers.findIdOf(userId)
+        .map(consumerId -> repository.newestOfConsumer(consumerId, LONGEST_LIST))
+        .map(repository::findByIdInOrderByIdDesc)
+        .orElse(List.of());
+  }
+
+  /** The newest first. Without those that are not paid, the kitchen has nothing to do with them. */
+  @Transactional(readOnly = true)
+  public List<Order> ofRestaurant(long restaurantId, String userId) {
+    if (!restaurants.isManager(restaurantId, userId)) {
+      return List.of();
+    }
+    var hidden = List.of(OrderState.AWAITING_PAYMENT, OrderState.PAYMENT_DECLINED);
+    return repository.findByIdInOrderByIdDesc(repository.newestOfRestaurant(restaurantId, hidden, LONGEST_LIST));
   }
 
   /** Comes too late when the order is already cancelled. Then the payment module gives the money back. */

@@ -4,6 +4,10 @@ import io.github.ffetih.ftgo.consumer.Consumers;
 import io.github.ffetih.ftgo.restaurant.Restaurants;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /** What the other modules may ask about orders. */
 @Service
 public class Orders {
@@ -26,6 +30,17 @@ public class Orders {
         .filter(order -> consumers.isUser(order.getConsumerId(), userId)
             || restaurants.isManager(order.getRestaurantId(), userId))
         .isPresent();
+  }
+
+  /** The same for many orders at once: which of them may this user see? */
+  public Set<Long> visibleTo(Collection<Long> orderIds, String userId) {
+    var consumerId = consumers.findIdOf(userId);
+    var restaurantIds = restaurants.idsOf(userId);
+    return repository.findByIdIn(orderIds).stream()
+        .filter(order -> consumerId.filter(id -> id == order.getConsumerId()).isPresent()
+            || restaurantIds.contains(order.getRestaurantId()))
+        .map(Order::getId)
+        .collect(Collectors.toSet());
   }
 
   public OrderState stateOf(long orderId) {

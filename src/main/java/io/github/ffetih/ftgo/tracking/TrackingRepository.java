@@ -6,6 +6,11 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.TreeMap;
 
 @Repository
 class TrackingRepository {
@@ -29,19 +34,29 @@ class TrackingRepository {
         .update() > 0;
   }
 
-  /** In the order in which it happened. The events can come to us in another order. */
   Tracking find(long orderId) {
-    var steps = jdbc.sql("""
-            select step, detail, happened_at from tracking.steps
-            where order_id = :orderId
+    return findAll(List.of(orderId)).getFirst();
+  }
+
+  /** The newest order first, and the steps in the order in which they happened. The events can come in another one. */
+  List<Tracking> findAll(Collection<Long> orderIds) {
+    if (orderIds.isEmpty()) {
+      return List.of();
+    }
+    var steps = new TreeMap<Long, List<Entry>>(Comparator.reverseOrder());
+    orderIds.forEach(orderId -> steps.put(orderId, new ArrayList<>()));
+    jdbc.sql("""
+            select order_id, step, detail, happened_at from tracking.steps
+            where order_id in (:orderIds)
             order by happened_at""")
-        .param("orderId", orderId)
-        .query((row, number) -> new Entry(
-            Step.valueOf(row.getString("step")),
-            row.getString("detail"),
-            row.getTimestamp("happened_at").toInstant()))
-        .list();
-    return Tracking.of(orderId, steps);
+        .param("orderIds", orderIds)
+        .query(row -> {
+          steps.get(row.getLong("order_id")).add(new Entry(
+              Step.valueOf(row.getString("step")),
+              row.getString("detail"),
+              row.getTimestamp("happened_at").toInstant()));
+        });
+    return steps.entrySet().stream().map(it -> Tracking.of(it.getKey(), it.getValue())).toList();
   }
 
 }

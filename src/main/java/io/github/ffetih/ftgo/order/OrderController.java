@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -48,6 +49,20 @@ class OrderController {
     var order = service.place(user.getName(), request.restaurantId(), request.deliveryAddress(), items,
         request.cardToken());
     return ResponseEntity.created(URI.create("/orders/" + order.getId())).body(OrderResponse.of(order));
+  }
+
+  /** My orders, the newest 50. */
+  @GetMapping
+  @PreAuthorize("hasRole('consumer')")
+  List<OrderResponse> listMine(Principal user) {
+    return service.ofConsumer(user.getName()).stream().map(OrderResponse::of).toList();
+  }
+
+  /** What the kitchen has to do, the newest 50. It is empty for a restaurant that is not mine. */
+  @GetMapping(params = "restaurantId")
+  @PreAuthorize("hasRole('restaurant')")
+  List<OrderResponse> listOfRestaurant(@RequestParam("restaurantId") long restaurantId, Principal user) {
+    return service.ofRestaurant(restaurantId, user.getName()).stream().map(OrderResponse::of).toList();
   }
 
   @GetMapping("/{id}")

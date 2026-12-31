@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.tracking;
 
 import io.github.ffetih.ftgo.order.Orders;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -8,11 +9,13 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/tracking")
@@ -28,6 +31,13 @@ class TrackingController {
     this.repository = repository;
     this.streams = streams;
     this.orders = orders;
+  }
+
+  /** Many at once, for a list: /tracking?order=1&order=2. Orders that are not mine are missing in the answer. */
+  @GetMapping
+  @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
+  List<Tracking> list(@RequestParam("order") @Size(max = 50) List<Long> orderIds, Principal user) {
+    return repository.findAll(orders.visibleTo(orderIds, user.getName()));
   }
 
   /** Just after the order the list can be empty, the first event comes in a moment. */

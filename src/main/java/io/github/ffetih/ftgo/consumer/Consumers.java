@@ -3,6 +3,8 @@ package io.github.ffetih.ftgo.consumer;
 import io.github.ffetih.ftgo.shared.Money;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 /** What the other modules may ask about consumers. */
 @Service
 public class Consumers {
@@ -21,6 +23,11 @@ public class Consumers {
     return repository.findByUserId(userId)
         .orElseThrow(() -> new ConsumerNotFoundException("You are not a consumer yet"))
         .getId();
+  }
+
+  /** Empty if this user is not a consumer yet. */
+  public Optional<Long> findIdOf(String userId) {
+    return repository.findByUserId(userId).map(Consumer::getId);
   }
 
   public boolean isUser(long consumerId, String userId) {

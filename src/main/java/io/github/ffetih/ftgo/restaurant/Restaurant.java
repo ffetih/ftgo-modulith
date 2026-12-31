@@ -59,6 +59,14 @@ class Restaurant {
     menu.addAll(newMenu);
   }
 
+  Long getId() {
+    return id;
+  }
+
+  RestaurantSummary toSummary() {
+    return new RestaurantSummary(id, name, address);
+  }
+
   RestaurantDetails toDetails() {
     return new RestaurantDetails(id, name, address, List.copyOf(menu));
   }

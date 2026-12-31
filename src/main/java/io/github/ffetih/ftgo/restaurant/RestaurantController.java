@@ -45,6 +45,22 @@ class RestaurantController {
     return ResponseEntity.created(URI.create("/restaurants/" + saved.id())).body(RestaurantResponse.of(saved));
   }
 
+  /** Open for everybody. Not more than 100, and without the menus. */
+  @GetMapping
+  List<RestaurantSummary> list() {
+    return repository.findTop100ByOrderByNameAscIdAsc().stream().map(Restaurant::toSummary).toList();
+  }
+
+  /** The restaurants that I run. */
+  @GetMapping("/mine")
+  @PreAuthorize("hasRole('restaurant')")
+  List<RestaurantResponse> listMine(Principal user) {
+    return repository.findByManagerIdOrderById(user.getName()).stream()
+        .map(Restaurant::toDetails)
+        .map(RestaurantResponse::of)
+        .toList();
+  }
+
   /** Open for everybody, a menu is no secret. */
   @GetMapping("/{id}")
   ResponseEntity<RestaurantResponse> get(@PathVariable("id") long id) {

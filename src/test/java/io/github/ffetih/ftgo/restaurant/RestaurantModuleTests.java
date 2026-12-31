@@ -74,6 +74,20 @@ class RestaurantModuleTests {
   }
 
   @Test
+  void listsAllRestaurantsAndMine() {
+    var mine = repository.save(new Restaurant("the lister", "Aaa", ADDRESS, List.of(LENTIL_SOUP, ADANA_KEBAB)));
+    var other = repository.save(new Restaurant("rival", "Aab", ADDRESS, List.of(LENTIL_SOUP)));
+
+    assertThat(mvc.get().uri("/restaurants")).hasStatusOk().bodyJson().extractingPath("$[*].id").asArray()
+        .contains(mine.getId().intValue(), other.getId().intValue());
+    assertThat(mvc.get().uri("/restaurants/mine").with(restaurant("the lister"))).hasStatusOk()
+        .bodyJson().isLenientlyEqualTo("""
+            [{"id": %d, "name": "Aaa", "menu": [{"id": "1"}, {"id": "2"}]}]""".formatted(mine.getId()));
+    assertThat(mvc.get().uri("/restaurants/mine").with(consumer("the lister"))).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(restaurants.idsOf("the lister")).containsExactly(mine.getId());
+  }
+
+  @Test
   void replacesTheMenu() {
     long id = saveRestaurant();
     var before = restaurants.get(id);

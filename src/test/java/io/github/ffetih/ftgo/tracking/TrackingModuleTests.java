@@ -30,6 +30,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -169,6 +170,22 @@ class TrackingModuleTests {
 
     assertThat(pictures).hasSize(1);
     assertThat(pictures.getFirst()).contains("Ocakbasi", "DELIVERED");
+  }
+
+  @Test
+  void tellsManyStoriesAtOnce() throws Exception {
+    when(orders.visibleTo(List.of(1L, 2L, 3L), "ada")).thenReturn(Set.of(1L, 2L));
+    repository.add(1, Step.PAID, null, START.plusSeconds(5));
+    repository.add(1, Step.RECEIVED, "Ocakbasi", START);
+    repository.add(3, Step.RECEIVED, "Pizzeria", START);
+
+    var answer = http.send(request("/tracking?order=1&order=2&order=3", "ada"), HttpResponse.BodyHandlers.ofString());
+
+    assertThat(answer.statusCode()).isEqualTo(200);
+    assertThat(answer.body())
+        .startsWith("[{\"orderId\":2,\"finished\":false,\"steps\":[]},{\"orderId\":1,")
+        .containsSubsequence("RECEIVED", "PAID")
+        .doesNotContain("Pizzeria");
   }
 
   @Test

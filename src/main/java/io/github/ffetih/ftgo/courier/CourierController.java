@@ -42,6 +42,13 @@ class CourierController {
     }
   }
 
+  /** Not found means: logged in, but not a courier yet. */
+  @GetMapping("/me")
+  @PreAuthorize("hasRole('courier')")
+  ResponseEntity<CourierResponse> getMe(Principal user) {
+    return ResponseEntity.of(repository.findByUserId(user.getName()).map(CourierResponse::of));
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('courier')")
   CourierResponse get(@PathVariable("id") long id, Principal user) {

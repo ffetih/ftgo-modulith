@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.time.Instant;
+import java.util.List;
 
 @RestController
 @RequestMapping("/deliveries")
@@ -25,6 +26,17 @@ class DeliveryController {
     this.repository = repository;
     this.couriers = couriers;
     this.dispatcher = dispatcher;
+  }
+
+  /** My deliveries, the newest 50. Only one of them is not finished, because a courier has only one at a time. */
+  @GetMapping
+  @PreAuthorize("hasRole('courier')")
+  List<DeliveryResponse> listMine(Principal user) {
+    return couriers.findByUserId(user.getName())
+        .map(courier -> repository.findTop50ByCourierIdOrderByOrderIdDesc(courier.getId()))
+        .orElse(List.of()).stream()
+        .map(DeliveryResponse::of)
+        .toList();
   }
 
   @GetMapping("/{orderId}")

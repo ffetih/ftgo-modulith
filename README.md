@@ -26,12 +26,18 @@ the business.
 
 | Request | Who | What it does |
 |---|---|---|
+| `GET /me` | everybody with a login | the name and the roles |
 | `POST /consumers` | consumer | becomes a consumer |
+| `GET /consumers/me` | consumer | `404` before that |
 | `GET /consumers/{id}` | the same consumer | |
 | `POST /restaurants` | restaurant | a new restaurant with its menu |
+| `GET /restaurants` | everybody | all restaurants, without the menus |
+| `GET /restaurants/mine` | restaurant | the own ones, with the menus |
 | `GET /restaurants/{id}` | everybody | one restaurant with its menu |
 | `PUT /restaurants/{id}/menu` | its owner | a new menu in place of the old one |
 | `POST /orders` | consumer | a new order, with the prices of the menu |
+| `GET /orders` | consumer | the own orders, the newest first |
+| `GET /orders?restaurantId=1` | its restaurant | the paid orders for the kitchen |
 | `GET /orders/{id}` | its consumer, its restaurant | |
 | `GET /payments/{orderId}` | who pays | |
 | `POST /orders/{id}/accept` | its restaurant | takes it, and says when it will be ready |
@@ -39,12 +45,15 @@ the business.
 | `POST /orders/{id}/ready` | its restaurant | the kitchen is done |
 | `POST /orders/{id}/cancel` | its consumer, its restaurant | until the kitchen starts, the money goes back |
 | `POST /couriers` | courier | becomes a courier |
+| `GET /couriers/me` | courier | `404` before that |
 | `GET /couriers/{id}` | the same courier | |
 | `POST /couriers/{id}/on-duty` | the same courier | starts to work, and gets the next waiting delivery |
 | `POST /couriers/{id}/off-duty` | the same courier | stops to work, not possible with a delivery |
+| `GET /deliveries` | courier | the own deliveries, the newest first |
 | `GET /deliveries/{orderId}` | its courier | |
 | `POST /deliveries/{orderId}/picked-up` | its courier | possible when the kitchen is done |
 | `POST /deliveries/{orderId}/delivered` | its courier | the consumer has it, the courier is free again |
+| `GET /tracking?order=1&order=2` | consumer and restaurant | many at once, without those of others |
 | `GET /tracking/{orderId}` | consumer and restaurant of the order | all that has happened with it |
 | `GET /tracking/{orderId}/stream` | the same | and again after every change (server-sent events) |
 

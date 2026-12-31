@@ -2,6 +2,9 @@ package io.github.ffetih.ftgo.restaurant;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /** What the other modules may ask about restaurants. */
 @Service
 public class Restaurants {
@@ -19,6 +22,11 @@ public class Restaurants {
     return repository.findById(restaurantId)
         .orElseThrow(() -> new RestaurantNotFoundException(restaurantId))
         .toDetails();
+  }
+
+  /** The restaurants that this user runs. */
+  public Set<Long> idsOf(String userId) {
+    return repository.findByManagerIdOrderById(userId).stream().map(Restaurant::getId).collect(Collectors.toSet());
   }
 
   /** Is this the user who runs the restaurant? */

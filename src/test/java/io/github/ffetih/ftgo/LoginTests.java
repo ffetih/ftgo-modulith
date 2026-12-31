@@ -78,7 +78,17 @@ class LoginTests {
   }
 
   @Test
+  void saysWhoIsLoggedIn() {
+    assertThat(mvc.get().uri("/me").header("Authorization", "Bearer " + ISSUER.token("courier", "can")))
+        .hasStatusOk().bodyJson().isStrictlyEqualTo("""
+            {"name": "can", "roles": ["courier"]}""");
+    assertThat(mvc.get().uri("/me")).hasStatus(HttpStatus.UNAUTHORIZED);
+  }
+
+  @Test
   void needsNoLoginForAMenu() {
+    assertThat(mvc.get().uri("/restaurants")).hasStatusOk();
+    assertThat(mvc.get().uri("/restaurants/mine")).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(mvc.get().uri("/restaurants/999999")).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/actuator/health")).hasStatusOk();
   }
@@ -91,7 +101,8 @@ class LoginTests {
         .filteredOn(method -> !AnnotatedElementUtils.hasAnnotation(method.getMethod(), PreAuthorize.class))
         .extracting(method -> method.getBeanType().getSimpleName() + "." + method.getMethod().getName())
         .containsExactlyInAnyOrder(
-            "RestaurantController.get", "PaymentController.comeBack", "StripeWebhookController.receive");
+            "RestaurantController.list", "RestaurantController.get", "PaymentController.comeBack",
+            "StripeWebhookController.receive");
   }
 
   private MvcTestResult createConsumer(String token) {

@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static io.github.ffetih.ftgo.TestUsers.consumer;
@@ -37,6 +38,13 @@ class OrderModuleTests {
   @Autowired
   private OrderRepository repository;
 
+  @Autowired
+  private Orders orders;
+
+  private String consumerId;
+
+  private String managerId;
+
   private RequestPostProcessor consumer;
 
   private RequestPostProcessor restaurant;
@@ -45,8 +53,10 @@ class OrderModuleTests {
 
   @BeforeEach
   void createAConsumerAndARestaurant() {
-    consumer = consumer(UUID.randomUUID().toString());
-    restaurant = restaurant(UUID.randomUUID().toString());
+    consumerId = UUID.randomUUID().toString();
+    managerId = UUID.randomUUID().toString();
+    consumer = consumer(consumerId);
+    restaurant = restaurant(managerId);
     create(consumer, "/consumers", """
         {"firstName": "Ada", "lastName": "Yilmaz"}""");
     restaurantId = create(restaurant, "/restaurants", """
@@ -175,6 +185,46 @@ class OrderModuleTests {
     assertThat(post(consumer, order + "/accept", readyBy)).hasStatus(HttpStatus.FORBIDDEN);
 
     assertThat(mvc.get().uri(order).with(consumer)).bodyJson().extractingPath("$.state").isEqualTo("PLACED");
+  }
+
+  @Test
+  void listsMyOrdersTheNewestFirst() {
+    assertThat(mvc.get().uri("/orders").with(consumer)).hasStatusOk().bodyJson().isEqualTo("[]");
+    var first = placeOrder();
+    var second = create(consumer, "/orders", order(restaurantId, """
+        {"menuItemId": "1", "quantity": 2}, {"menuItemId": "2", "quantity": 1}"""));
+
+    var list = mvc.get().uri("/orders").with(consumer).exchange();
+    assertThat(list).bodyJson().extractingPath("$[*].id").asArray()
+        .containsExactly(Integer.valueOf(second), Integer.valueOf(first));
+    assertThat(list).bodyJson().extractingPath("$[*].total").asArray().containsExactly(21.5, 4.5);
+    assertThat(list).bodyJson().extractingPath("$[0].lines[*].quantity").asArray().containsExactly(2, 1);
+    assertThat(mvc.get().uri("/orders").with(consumer("nobody yet"))).hasStatusOk().bodyJson().isEqualTo("[]");
+    assertThat(mvc.get().uri("/orders").with(restaurant)).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
+  @Test
+  void showsTheKitchenOnlyItsPaidOrders() {
+    var paid = placeOrder();
+    var declined = create(consumer, "/orders", order(restaurantId, """
+        {"menuItemId": "1", "quantity": 1}""", "declined"));
+    waitForState("/orders/" + declined, "PAYMENT_DECLINED");
+    var list = "/orders?restaurantId=" + restaurantId;
+
+    assertThat(mvc.get().uri(list).with(restaurant)).hasStatusOk()
+        .bodyJson().extractingPath("$[*].id").asArray().containsExactly(Integer.valueOf(paid));
+    assertThat(mvc.get().uri(list).with(restaurant("the rival"))).hasStatusOk().bodyJson().isEqualTo("[]");
+    assertThat(mvc.get().uri(list).with(consumer)).hasStatus(HttpStatus.FORBIDDEN);
+  }
+
+  @Test
+  void knowsWhoMaySeeWhichOrders() {
+    var mine = Long.valueOf(placeOrder());
+    var asked = List.of(mine, 999999L);
+
+    assertThat(orders.visibleTo(asked, consumerId)).containsExactly(mine);
+    assertThat(orders.visibleTo(asked, managerId)).containsExactly(mine);
+    assertThat(orders.visibleTo(asked, "somebody else")).isEmpty();
   }
 
   @Test

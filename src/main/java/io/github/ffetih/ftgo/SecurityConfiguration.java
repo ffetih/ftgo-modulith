@@ -83,7 +83,8 @@ class SecurityConfiguration {
 
   /** What a browser may open before it has our cookie. */
   private static final RequestMatcher PAGES = new OrRequestMatcher(
-      path("/"), path("/index.html"), TRACKING_PAGE, path("/oauth2/**"), path("/login/**"), path("/logout"));
+      path("/"), path("/index.html"), path("/favicon.svg"), path("/assets/**"), TRACKING_PAGE,
+      path("/oauth2/**"), path("/login/**"), path("/logout"));
 
   @Bean
   @Order(1)
@@ -98,7 +99,7 @@ class SecurityConfiguration {
         // the browser sends the cookie also when another page asks for it, so a change needs a second proof
         .csrf(csrf -> csrf.csrfTokenRepository(csrfCookie()).csrfTokenRequestHandler(csrfAlways()))
         .authorizeHttpRequests(requests -> {
-          requests.requestMatchers(HttpMethod.GET, "/", "/index.html").permitAll();
+          requests.requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg", "/assets/**").permitAll();
           rules(requests);
         })
         .oauth2Login(login -> login
@@ -134,7 +135,8 @@ class SecurityConfiguration {
     requests
         // the end of a stream and the page of an error belong to a request that was already checked
         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-        .requestMatchers(HttpMethod.GET, "/actuator/health", "/restaurants/*", "/payments/return").permitAll()
+        .requestMatchers(HttpMethod.GET, "/actuator/health", "/restaurants", "/restaurants/*", "/payments/return")
+        .permitAll()
         // Stripe has no login, it signs its messages
         .requestMatchers(HttpMethod.POST, "/payments/webhooks/stripe").permitAll()
         .anyRequest().authenticated();

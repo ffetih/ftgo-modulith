@@ -179,6 +179,23 @@ class CourierModuleTests {
     assertThat(mvc.get().uri("/couriers/" + courierId).with(consumer("can"))).hasStatus(HttpStatus.FORBIDDEN);
   }
 
+  @Test
+  void listsMyDeliveries() {
+    assertThat(mvc.get().uri("/couriers/me").with(courier("can"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/deliveries").with(courier("can"))).hasStatusOk().bodyJson().isEqualTo("[]");
+
+    courierOnDuty();
+    dispatcher.add(accepted(1, EARLY));
+    dispatcher.add(accepted(2, LATE));
+
+    assertThat(mvc.get().uri("/couriers/me").with(courier("can")))
+        .bodyJson().extractingPath("$.state").isEqualTo("BUSY");
+    // the second one still waits, so it belongs to nobody
+    assertThat(mvc.get().uri("/deliveries").with(courier("can"))).bodyJson().isLenientlyEqualTo("""
+        [{"orderId": 1, "state": "ASSIGNED", "restaurantName": "Ocakbasi"}]""");
+    assertThat(mvc.get().uri("/deliveries").with(courier("another"))).bodyJson().isEqualTo("[]");
+  }
+
   private long courierOnDuty() {
     var id = couriers.save(new Courier("can", "Can", "Demir")).getId();
     dispatcher.startWork(id);

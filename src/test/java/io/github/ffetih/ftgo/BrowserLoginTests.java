@@ -77,6 +77,19 @@ class BrowserLoginTests {
   }
 
   @Test
+  void tellsThePageWhoHasLoggedIn() throws Exception {
+    assertThat(loggedIn("rita-1", "restaurant").get("/me").body())
+        .isEqualTo("{\"name\":\"rita-1\",\"roles\":[\"restaurant\"]}");
+    assertThat(new Browser().get("/me").statusCode()).isEqualTo(401);
+  }
+
+  @Test
+  void needsNoLoginForThePartsOfThePage() throws Exception {
+    assertThat(new Browser().get("/").statusCode()).isEqualTo(200);
+    assertThat(new Browser().get("/assets/unknown.js").statusCode()).isEqualTo(404);
+  }
+
+  @Test
   void changesNothingForAnotherPage() throws Exception {
     var browser = loggedIn("ada-3", "consumer");
 

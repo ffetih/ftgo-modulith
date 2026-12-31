@@ -171,6 +171,7 @@ public class FakeIdentityProvider implements AutoCloseable {
         .issuer(issuer())
         .subject(userId)
         .claim("azp", client)
+        .claim("preferred_username", userId)
         .issueTime(Date.from(expiresAt.minusSeconds(3600)))
         .expirationTime(Date.from(expiresAt));
   }

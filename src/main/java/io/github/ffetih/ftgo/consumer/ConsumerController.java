@@ -41,6 +41,13 @@ class ConsumerController {
     }
   }
 
+  /** Not found means: logged in, but not a consumer yet. */
+  @GetMapping("/me")
+  @PreAuthorize("hasRole('consumer')")
+  ResponseEntity<ConsumerResponse> getMe(Principal user) {
+    return ResponseEntity.of(repository.findByUserId(user.getName()).map(ConsumerResponse::of));
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<ConsumerResponse> get(@PathVariable("id") long id, Principal user) {
