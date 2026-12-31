@@ -1,11 +1,20 @@
 # FTGO as a modular monolith
 
+[![build](https://github.com/ffetih/ftgo-modulith/actions/workflows/build.yml/badge.svg)](https://github.com/ffetih/ftgo-modulith/actions/workflows/build.yml)
+
 A small food delivery application: order, pay, cook, deliver. One application and one database, but with modules that
 really are separate.
 
 The domain comes from the book *Microservices Patterns* by Chris Richardson and its
 [ftgo-monolith](https://github.com/microservices-patterns/ftgo-monolith). The code here is new. The same domain as
 microservices is in [ftgo-application](https://github.com/ffetih/ftgo-application).
+
+![The kitchen of a restaurant: new, accepted, in the kitchen and ready orders](docs/kitchen.png)
+
+<img src="docs/order-and-courier.png" width="560" alt="The live order of the consumer, and the same delivery for the courier">
+
+Java 25, Spring Boot 4, Spring Modulith, PostgreSQL, React. Payments with Stripe and 3-D Secure, login with OpenID
+Connect.
 
 ## Start it
 
@@ -35,6 +44,20 @@ The page is in `web/` (React). To work on it, keep the application running, and 
 | `order` | the order and its states | `consumer`, `restaurant`, `payment` |
 | `courier` | who delivers, and when | `order` |
 | `tracking` | what the consumer sees while waiting | `order`, `payment`, `courier` |
+
+```mermaid
+flowchart LR
+  order --> consumer
+  order --> restaurant
+  order --> payment
+  courier -. asks and listens .-> order
+  tracking -. asks and listens .-> order
+  tracking -. listens .-> payment
+  tracking -. listens .-> courier
+```
+
+There is never an arrow back. So `order` does not know that couriers exist, and a new module that only listens changes
+nothing in the others.
 
 Each module writes this into its `package-info.java`, and a test checks it. Each module also has its own schema in the
 database.
