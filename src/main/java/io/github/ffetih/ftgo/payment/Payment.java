@@ -32,7 +32,7 @@ class Payment {
   @Enumerated(EnumType.STRING)
   private PaymentState state;
 
-  /** How the provider calls it. */
+  /** How the provider calls it. Empty until we have announced it there. */
   private String chargeId;
 
   protected Payment() {
@@ -46,17 +46,23 @@ class Payment {
     this.state = PaymentState.REQUESTED;
   }
 
+  /** Keeps the first id, also when the same event runs twice at the same time. */
+  void opened(String chargeId) {
+    if (this.chargeId == null) {
+      this.chargeId = chargeId;
+    }
+  }
+
   /** Takes the answer of the provider. The same answer can come twice, then the second one changes nothing. */
-  void charged(Charge charge) {
+  void charged(boolean paid) {
     if (state != PaymentState.REQUESTED && state != PaymentState.CANCELLING) {
       return;
     }
-    if (!charge.paid()) {
+    if (!paid) {
       state = PaymentState.DECLINED;
       return;
     }
     state = state == PaymentState.REQUESTED ? PaymentState.PAID : PaymentState.REFUNDING;
-    chargeId = charge.id();
   }
 
   void cancel() {

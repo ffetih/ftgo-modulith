@@ -27,16 +27,19 @@ class ProviderCalls {
   @TransactionalEventListener
   void on(ChargeRequested event) {
     var payment = repository.findById(event.paymentId()).orElseThrow();
+    var chargeId = payment.getChargeId();
+    if (chargeId == null) {
+      chargeId = results.opened(payment.getId(), provider.open(payment.getId().toString(), payment.getAmount()));
+    }
     // also when it is cancelled: an earlier call can have taken the money, only this answer tells us
-    var charge = provider.charge("charge-" + payment.getId(), payment.getCardToken(), payment.getAmount());
-    results.charged(payment.getId(), charge);
+    results.charged(payment.getId(), provider.charge(chargeId, payment.getCardToken()));
   }
 
   @Async
   @TransactionalEventListener
   void on(RefundRequested event) {
     var payment = repository.findById(event.paymentId()).orElseThrow();
-    provider.refund("refund-" + payment.getId(), payment.getChargeId(), payment.getAmount());
+    provider.refund(payment.getChargeId());
     results.refunded(payment.getId());
   }
 

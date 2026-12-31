@@ -20,10 +20,17 @@ class PaymentResults {
     this.events = events;
   }
 
-  public void charged(UUID paymentId, Charge charge) {
+  /** Returns the id that counts. */
+  public String opened(UUID paymentId, String chargeId) {
+    var payment = repository.findById(paymentId).orElseThrow();
+    payment.opened(chargeId);
+    return payment.getChargeId();
+  }
+
+  public void charged(UUID paymentId, boolean paid) {
     var payment = repository.findById(paymentId).orElseThrow();
     var before = payment.getState();
-    payment.charged(charge);
+    payment.charged(paid);
     if (before == payment.getState()) {
       return;
     }

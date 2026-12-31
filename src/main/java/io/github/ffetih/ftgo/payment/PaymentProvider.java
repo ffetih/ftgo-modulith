@@ -5,13 +5,26 @@ import io.github.ffetih.ftgo.shared.Money;
 /**
  * The company that takes the money. It is not in our database and not in our transaction.
  *
- * <p>An exception means that we do not know what happened: maybe it has the money, and only the answer was lost. So we
- * ask again with the same key, and the provider does the same thing only once for one key.
+ * <p>An exception means that we do not know what happened: maybe it has the money, and only the answer was lost. So
+ * every method can be called again.
  */
 interface PaymentProvider {
 
-  Charge charge(String key, String cardToken, Money amount);
+  /**
+   * Announces a payment. No money moves yet, so it does no harm when an answer is lost and we announce it twice.
+   *
+   * @return how the provider calls this payment. We save it before we charge, then we can always ask what became of it.
+   */
+  String open(String paymentId, Money amount);
 
-  void refund(String key, String chargeId, Money amount);
+  /**
+   * Takes the money, but only once for one charge. If an earlier call has already taken it, this one only says so.
+   *
+   * @return false when the card is declined
+   */
+  boolean charge(String chargeId, String cardToken);
+
+  /** Gives all the money back, but only once for one charge. */
+  void refund(String chargeId);
 
 }

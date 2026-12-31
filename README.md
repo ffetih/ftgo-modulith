@@ -64,24 +64,19 @@ The payment provider is not in our transaction, so the order waits for it:
 2. After that, and without a transaction, `payment` asks the provider.
 3. The answer comes as an event. The order is then `PLACED` or `PAYMENT_DECLINED`.
 
-When the provider does not answer, we do not know if it has the money. We ask again with the same key, and the provider
-does the same thing only once for one key. When somebody cancels in the meantime, we wait for the answer and give the
-money back.
+When the provider does not answer, we do not know if it has the money. So `payment` first announces the charge, saves
+its id, and only then takes the money. After a lost answer it asks what became of this id. When somebody cancels in the
+meantime, we wait for the answer and give the money back.
 
-The provider here is a demo and takes no money. The `cardToken` `declined` is refused, any other one is fine.
+There are three providers:
 
-## Start
+| | How to start | Cards |
+|---|---|---|
+| Demo, inside the application | `mvn spring-boot:run` | all are fine, only `declined` is not |
+| A small fake of Stripe, over HTTP | `mvn spring-boot:test-run` | as with Stripe |
+| Stripe, with your own test key | `STRIPE_SECRET_KEY=sk_test_... mvn spring-boot:run` | `pm_card_visa`, `pm_card_visa_chargeDeclined` and [others](https://docs.stripe.com/testing) |
 
-You need Java 25, Maven 3.6.3 or newer, and Docker.
-
-```sh
-mvn verify                    # all tests, they start their own PostgreSQL
-
-docker compose up -d --wait   # PostgreSQL for the application
-mvn spring-boot:run           # http://localhost:8080/actuator/health
-```
-
-After the tests, pictures of the modules are in `target/spring-modulith-docs`.
+`mvn spring-boot:test-run` also starts its own PostgreSQL. A live key of Stripe is refused.
 
 ## License
 

@@ -22,3 +22,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+
+ftgo:
+  stripe:
+    # empty: the demo provider. Only a test key works, and it never belongs into a file.
+    secret-key: ${STRIPE_SECRET_KEY:}
+    base-url: https://api.stripe.com
+    currency: usd

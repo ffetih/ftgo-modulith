@@ -32,10 +32,6 @@ class PaymentModuleTests {
 
   private static final Money AMOUNT = Money.of("21.50");
 
-  private static final Charge PAID = new Charge("ch_1", true);
-
-  private static final Charge DECLINED = new Charge("ch_1", false);
-
   @MockitoBean
   private PaymentProvider provider;
 
@@ -51,11 +47,12 @@ class PaymentModuleTests {
   @BeforeEach
   void startWithNothing() {
     repository.deleteAll();
+    when(provider.open(anyString(), eq(AMOUNT))).thenReturn("pi_1");
   }
 
   @Test
   void tellsThatTheMoneyIsThere(Scenario scenario) {
-    when(provider.charge(anyString(), eq("card"), eq(AMOUNT))).thenReturn(PAID);
+    when(provider.charge("pi_1", "card")).thenReturn(true);
 
     scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
         .andWaitForEventOfType(PaymentReceived.class)
@@ -66,7 +63,7 @@ class PaymentModuleTests {
 
   @Test
   void tellsThatTheCardIsDeclined(Scenario scenario) {
-    when(provider.charge(anyString(), any(), any())).thenReturn(DECLINED);
+    when(provider.charge("pi_1", "card")).thenReturn(false);
 
     scenario.stimulate(() -> payments.request(1, AMOUNT, "card"))
         .andWaitForEventOfType(PaymentDeclined.class)
@@ -75,8 +72,8 @@ class PaymentModuleTests {
   }
 
   @Test
-  void asksAgainWithTheSameKeyWhenTheAnswerIsLost() {
-    when(provider.charge(anyString(), any(), any())).thenThrow(new IllegalStateException("timeout")).thenReturn(PAID);
+  void asksForTheSameChargeAgainWhenTheAnswerIsLost() {
+    when(provider.charge("pi_1", "card")).thenThrow(new IllegalStateException("timeout")).thenReturn(true);
 
     payments.request(1, AMOUNT, "card");
     await().untilAsserted(() -> {
@@ -84,13 +81,13 @@ class PaymentModuleTests {
       assertThat(stateOf(1)).isEqualTo(PaymentState.PAID);
     });
 
-    var key = "charge-" + repository.findByReference(1).orElseThrow().getId();
-    verify(provider, times(2)).charge(key, "card", AMOUNT);
+    verify(provider, times(1)).open(anyString(), any());
+    verify(provider, times(2)).charge("pi_1", "card");
   }
 
   @Test
   void givesTheMoneyBackOnlyOnce() {
-    when(provider.charge(anyString(), any(), any())).thenReturn(PAID);
+    when(provider.charge("pi_1", "card")).thenReturn(true);
     payments.request(1, AMOUNT, "card");
     waitForState(PaymentState.PAID);
 
@@ -99,17 +96,17 @@ class PaymentModuleTests {
     payments.cancel(1);
 
     assertThat(stateOf(1)).isEqualTo(PaymentState.REFUNDED);
-    verify(provider, times(1)).refund(anyString(), eq("ch_1"), eq(AMOUNT));
+    verify(provider, times(1)).refund("pi_1");
   }
 
   @Test
   void givesTheMoneyBackWhenItComesAfterTheCancel() throws Exception {
     var asked = new CountDownLatch(1);
     var answer = new CountDownLatch(1);
-    when(provider.charge(anyString(), any(), any())).thenAnswer(call -> {
+    when(provider.charge("pi_1", "card")).thenAnswer(call -> {
       asked.countDown();
       answer.await(10, TimeUnit.SECONDS);
-      return PAID;
+      return true;
     });
 
     payments.request(1, AMOUNT, "card");
@@ -117,23 +114,23 @@ class PaymentModuleTests {
     // the provider is still thinking
     payments.cancel(1);
     assertThat(stateOf(1)).isEqualTo(PaymentState.CANCELLING);
-    verify(provider, never()).refund(any(), any(), any());
+    verify(provider, never()).refund(any());
     answer.countDown();
 
     waitForState(PaymentState.REFUNDED);
-    verify(provider).refund(anyString(), eq("ch_1"), eq(AMOUNT));
+    verify(provider).refund("pi_1");
   }
 
   @Test
   void givesNothingBackWhenTheCardWasDeclined() {
-    when(provider.charge(anyString(), any(), any())).thenReturn(DECLINED);
+    when(provider.charge("pi_1", "card")).thenReturn(false);
     payments.request(1, AMOUNT, "card");
     waitForState(PaymentState.DECLINED);
 
     payments.cancel(1);
 
     assertThat(stateOf(1)).isEqualTo(PaymentState.DECLINED);
-    verify(provider, never()).refund(any(), any(), any());
+    verify(provider, never()).refund(any());
   }
 
   private void waitForState(PaymentState state) {

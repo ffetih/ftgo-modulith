@@ -1,26 +1,22 @@
 package io.github.ffetih.ftgo.payment;
 
 import io.github.ffetih.ftgo.shared.Money;
-import org.springframework.stereotype.Component;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
-/** Takes no real money. It says yes to every card, but not to the token "declined". */
-@Component
+/** For a start without Stripe. It takes no money, and says yes to every card but not to the token "declined". */
 class DemoPaymentProvider implements PaymentProvider {
 
-  private final Map<String, Charge> charges = new ConcurrentHashMap<>();
-
   @Override
-  public Charge charge(String key, String cardToken, Money amount) {
-    return charges.computeIfAbsent(key,
-        k -> new Charge(UUID.randomUUID().toString(), !cardToken.equals("declined")));
+  public String open(String paymentId, Money amount) {
+    return "demo-" + paymentId;
   }
 
   @Override
-  public void refund(String key, String chargeId, Money amount) {
+  public boolean charge(String chargeId, String cardToken) {
+    return !cardToken.equals("declined");
+  }
+
+  @Override
+  public void refund(String chargeId) {
     // there is nothing to give back
   }
 
