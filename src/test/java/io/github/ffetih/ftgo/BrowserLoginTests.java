@@ -27,6 +27,8 @@ class BrowserLoginTests {
 
   private static final FakeIdentityProvider ISSUER = FakeIdentityProvider.start(0);
 
+  private static final String LOG_IN = "/oauth2/authorization/ftgo";
+
   private static final String ADA = """
       {"firstName": "Ada", "lastName": "Yilmaz"}""";
 
@@ -45,15 +47,15 @@ class BrowserLoginTests {
   }
 
   @Test
-  void comesBackToThePageAfterTheLogin() throws Exception {
+  void comesBackAfterTheLogin() throws Exception {
     var browser = new Browser();
 
-    var loginPage = browser.get("/track.html?order=7");
+    var loginPage = browser.get(LOG_IN);
     assertThat(loginPage.uri().toString()).startsWith(ISSUER.issuer());
 
     var page = browser.choose(loginPage, "ada", "consumer");
+    assertThat(page.uri()).isEqualTo(url("/"));
     assertThat(page.statusCode()).isEqualTo(200);
-    assertThat(page.uri()).isEqualTo(url("/track.html?order=7"));
     assertThat(browser.cookies.getCookieStore().getCookies()).extracting(HttpCookie::getName)
         .containsExactlyInAnyOrder("FTGO_SESSION", "FTGO_CSRF");
     assertThat(browser.cookie("FTGO_SESSION").isHttpOnly()).isTrue();
@@ -127,13 +129,12 @@ class BrowserLoginTests {
         .startsWith(ISSUER.issuer()).contains("/logout?id_token_hint=");
     assertThat(browser.get(logout.headers().firstValue("Location").orElseThrow()).uri()).isEqualTo(url("/"));
     assertThat(browser.get("/tracking/1").statusCode()).isEqualTo(401);
-    assertThat(browser.get("/track.html?order=1").uri().toString()).startsWith(ISSUER.issuer());
   }
 
   private Browser loggedIn(String user, String role) throws Exception {
     var browser = new Browser();
-    var page = browser.choose(browser.get("/track.html"), user, role);
-    assertThat(page.uri()).isEqualTo(url("/track.html"));
+    var page = browser.choose(browser.get(LOG_IN), user, role);
+    assertThat(page.uri()).isEqualTo(url("/"));
     return browser;
   }
 

@@ -48,7 +48,7 @@ class OrderService {
       return new OrderLine(menuItem.id(), menuItem.name(), menuItem.price(), item.quantity());
     }).toList();
 
-    var order = new Order(consumerId, restaurantId, deliveryAddress, lines, Instant.now());
+    var order = new Order(consumerId, restaurantId, restaurant.name(), deliveryAddress, lines, Instant.now());
     consumers.checkOrder(consumerId, order.getTotal());
     repository.save(order);
     payments.request(order.getId(), order.getTotal(), cardToken, userId);

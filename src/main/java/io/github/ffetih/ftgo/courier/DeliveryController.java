@@ -72,12 +72,13 @@ class DeliveryController {
       String restaurantName,
       Address pickupAddress,
       Address deliveryAddress,
-      Instant readyBy) {
+      Instant readyBy,
+      boolean foodReady) {
 
     static DeliveryResponse of(Delivery delivery) {
       return new DeliveryResponse(delivery.getOrderId(), delivery.getState(), delivery.getCourierId(),
           delivery.getRestaurantName(), delivery.getPickupAddress(), delivery.getDeliveryAddress(),
-          delivery.getReadyBy());
+          delivery.getReadyBy(), delivery.isFoodReady());
     }
 
   }

@@ -112,6 +112,7 @@ class OrderController {
       long id,
       long consumerId,
       long restaurantId,
+      String restaurantName,
       OrderState state,
       Address deliveryAddress,
       List<Line> lines,
@@ -120,9 +121,10 @@ class OrderController {
       Instant readyBy) {
 
     static OrderResponse of(Order order) {
-      return new OrderResponse(order.getId(), order.getConsumerId(), order.getRestaurantId(), order.getState(),
-          order.getDeliveryAddress(), order.getLines().stream().map(Line::of).toList(), order.getTotal().amount(),
-          order.getPlacedAt(), order.getReadyBy());
+      return new OrderResponse(order.getId(), order.getConsumerId(), order.getRestaurantId(),
+          order.getRestaurantName(), order.getState(), order.getDeliveryAddress(),
+          order.getLines().stream().map(Line::of).toList(), order.getTotal().amount(), order.getPlacedAt(),
+          order.getReadyBy());
     }
 
   }

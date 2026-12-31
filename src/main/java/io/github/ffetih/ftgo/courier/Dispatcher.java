@@ -42,11 +42,22 @@ class Dispatcher {
   /** The same event can come twice, and it can come after the order was cancelled. */
   public void add(OrderAccepted order) {
     lock();
-    if (deliveries.existsById(order.orderId()) || orders.stateOf(order.orderId()) == OrderState.CANCELLED) {
+    var state = orders.stateOf(order.orderId());
+    if (deliveries.existsById(order.orderId()) || state == OrderState.CANCELLED) {
       return;
     }
-    deliveries.save(new Delivery(order));
+    var delivery = new Delivery(order);
+    if (state == OrderState.READY) {
+      delivery.foodIsReady();
+    }
+    deliveries.save(delivery);
     dispatch();
+  }
+
+  /** When there is no delivery yet, add() comes later and sees it in the state of the order. */
+  public void foodIsReady(long orderId) {
+    lock();
+    deliveries.findById(orderId).ifPresent(Delivery::foodIsReady);
   }
 
   /** Does nothing when there is no delivery: then the restaurant has not accepted the order, or add() comes later. */

@@ -3,6 +3,7 @@ package io.github.ffetih.ftgo.courier;
 import io.github.ffetih.ftgo.TestDatabase;
 import io.github.ffetih.ftgo.order.OrderAccepted;
 import io.github.ffetih.ftgo.order.OrderCancelled;
+import io.github.ffetih.ftgo.order.OrderReady;
 import io.github.ffetih.ftgo.order.OrderState;
 import io.github.ffetih.ftgo.order.Orders;
 import io.github.ffetih.ftgo.shared.Address;
@@ -119,6 +120,25 @@ class CourierModuleTests {
     dispatcher.cancel(2);
     dispatcher.add(accepted(2, EARLY));
     assertThat(deliveries.existsById(2L)).isFalse();
+  }
+
+  @Test
+  void tellsTheCourierThatTheFoodIsReady(Scenario scenario) {
+    courierOnDuty();
+    dispatcher.add(accepted(1, EARLY));
+    assertThat(mvc.get().uri("/deliveries/1").with(courier("can")))
+        .bodyJson().extractingPath("$.foodReady").isEqualTo(false);
+
+    scenario.publish(new OrderReady(1, EARLY))
+        .andWaitForStateChange(() -> deliveries.findById(1L).orElseThrow().isFoodReady(), ready -> ready)
+        .andVerify(ready -> assertThat(mvc.get().uri("/deliveries/1").with(courier("can")))
+            .bodyJson().extractingPath("$.foodReady").isEqualTo(true));
+
+    // the kitchen was faster than the first event
+    when(orders.stateOf(2)).thenReturn(OrderState.READY);
+    dispatcher.foodIsReady(2);
+    dispatcher.add(accepted(2, EARLY));
+    assertThat(deliveries.findById(2L).orElseThrow().isFoodReady()).isTrue();
   }
 
   @Test

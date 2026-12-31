@@ -7,6 +7,24 @@ The domain comes from the book *Microservices Patterns* by Chris Richardson and 
 [ftgo-monolith](https://github.com/microservices-patterns/ftgo-monolith). The code here is new. The same domain as
 microservices is in [ftgo-application](https://github.com/ffetih/ftgo-application).
 
+## Start it
+
+You need Java 25, Maven and Docker. Maven brings its own Node.js for the page.
+
+```sh
+mvn spring-boot:test-run
+```
+
+Open http://localhost:8094 in two windows, one of them private, and log in with a click on a name:
+
+1. **rita** opens a restaurant with a menu.
+2. **alice** orders something and stays on the page of her order.
+3. **rita** accepts it and cooks, and the page of alice changes by itself.
+4. **carl** starts to work and brings the food.
+
+The page is in `web/` (React). To work on it, keep the application running, and in another terminal:
+`cd web && npm run dev`. It is then on port 5173, and only with the fake login.
+
 ## The modules
 
 | Module | What it knows | May use |
@@ -143,8 +161,7 @@ and start the application with the secret that it prints, as `STRIPE_WEBHOOK_SEC
 
 ## Live tracking
 
-Open `http://localhost:8094/track.html?order=1` and log in as who ordered. The page changes by itself, from the payment
-to the door.
+The page of an order changes by itself, from the payment to the door.
 
 `tracking` only listens to the events of `order`, `payment` and `courier`, and none of them knows about it. It always
 sends the whole story of an order and not only the news, so a browser that was away for a moment misses nothing.

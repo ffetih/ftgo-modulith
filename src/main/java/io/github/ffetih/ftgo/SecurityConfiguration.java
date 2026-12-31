@@ -42,13 +42,9 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
-import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -79,11 +75,9 @@ class SecurityConfiguration {
 
   private static final String START_LOGIN = "/oauth2/authorization/" + CLIENT;
 
-  private static final RequestMatcher TRACKING_PAGE = path("/track.html");
-
   /** What a browser may open before it has our cookie. */
   private static final RequestMatcher PAGES = new OrRequestMatcher(
-      path("/"), path("/index.html"), path("/favicon.svg"), path("/assets/**"), TRACKING_PAGE,
+      path("/"), path("/index.html"), path("/favicon.svg"), path("/assets/**"),
       path("/oauth2/**"), path("/login/**"), path("/logout"));
 
   @Bean
@@ -113,8 +107,9 @@ class SecurityConfiguration {
               response.sendRedirect(request.getContextPath() + "/?login=failed");
             }))
         .logout(out -> out.logoutSuccessHandler(logout))
-        .requestCache(cache -> cache.requestCache(pageToComeBackTo()))
-        .exceptionHandling(errors -> errors.authenticationEntryPoint(loginOnlyForPages()))
+        // the page knows itself what was open, and starts the login with a link. A script gets a 401.
+        .requestCache(cache -> cache.disable())
+        .exceptionHandling(errors -> errors.authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint()))
         .build();
   }
 
@@ -196,22 +191,6 @@ class SecurityConfiguration {
     // without a name it makes the cookie with every answer, and not only when somebody asks for the token
     handler.setCsrfRequestAttributeName(null);
     return handler;
-  }
-
-  private static RequestCache pageToComeBackTo() {
-    var cache = new HttpSessionRequestCache();
-    cache.setRequestMatcher(TRACKING_PAGE);
-    // no "continue" at the end of the address
-    cache.setMatchingRequestParameterName(null);
-    return cache;
-  }
-
-  /** A script cannot do anything with a login page, it gets a 401. */
-  private static AuthenticationEntryPoint loginOnlyForPages() {
-    var login = new LoginUrlAuthenticationEntryPoint(START_LOGIN);
-    var unauthorized = new BearerTokenAuthenticationEntryPoint();
-    return (request, response, failure) ->
-        (TRACKING_PAGE.matches(request) ? login : unauthorized).commence(request, response, failure);
   }
 
   private static RequestMatcher path(String pattern) {

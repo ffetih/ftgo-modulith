@@ -1,0 +1,897 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from './App'
+import { LoginLink, returnToPlace } from './login'
+import type { Tracking } from './types'
+
+type MockResponse = {
+  status?: number
+  body?: unknown
+}
+
+type FetchCall = {
+  url: string
+  method: string
+  headers: Record<string, string>
+  body: unknown
+}
+
+class FakeEventSource {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 2
+
+  static instances: FakeEventSource[] = []
+
+  readonly url: string
+  readyState: number = FakeEventSource.CONNECTING
+  closed = false
+  onopen: ((ev: Event) => void) | null = null
+  onerror: ((ev: Event) => void) | null = null
+  private listeners = new Map<string, Set<EventListener>>()
+
+  constructor(url: string) {
+    this.url = url
+    FakeEventSource.instances.push(this)
+  }
+
+  addEventListener(type: string, listener: EventListener) {
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(listener)
+  }
+
+  removeEventListener(type: string, listener: EventListener) {
+    this.listeners.get(type)?.delete(listener)
+  }
+
+  close() {
+    this.closed = true
+    this.readyState = FakeEventSource.CLOSED
+  }
+
+  emitOpen() {
+    this.readyState = FakeEventSource.OPEN
+    this.onopen?.(new Event('open'))
+  }
+
+  emitTracking(data: Tracking) {
+    this.readyState = FakeEventSource.OPEN
+    const event = new MessageEvent('tracking', { data: JSON.stringify(data) })
+    for (const listener of this.listeners.get('tracking') ?? []) {
+      listener(event)
+    }
+  }
+
+  emitClosedError() {
+    this.readyState = FakeEventSource.CLOSED
+    this.onerror?.(new Event('error'))
+  }
+}
+
+function jsonResponse({ status = 200, body }: MockResponse): Response {
+  const payload = body === undefined ? '' : JSON.stringify(body)
+  return new Response(payload, {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function installFakeFetch(
+  handler: (call: FetchCall) => MockResponse | Promise<MockResponse>,
+) {
+  const calls: FetchCall[] = []
+  const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input.toString()
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const headers: Record<string, string> = {}
+    if (init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
+      for (const [k, v] of Object.entries(init.headers)) {
+        if (typeof v === 'string') headers[k] = v
+      }
+    }
+    const body = typeof init?.body === 'string' && init.body ? JSON.parse(init.body) : undefined
+    const call: FetchCall = { url, method, headers, body }
+    calls.push(call)
+    const res = await handler(call)
+    return jsonResponse(res)
+  })
+  vi.stubGlobal('fetch', mock)
+  return { calls, mock }
+}
+
+describe('FTGO web application', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = []
+    vi.stubGlobal('EventSource', FakeEventSource)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows restaurants, menus, and a Log in link when nobody is logged in (401 on /me)', async () => {
+    const user = userEvent.setup()
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { status: 401 }
+      if (url === '/restaurants') {
+        return {
+          body: [
+            {
+              id: 1,
+              name: 'Sunny Kitchen',
+              address: { street1: '10 Oak St', city: 'Boston', state: 'MA', zip: '02110' },
+            },
+          ],
+        }
+      }
+      if (url === '/restaurants/1') {
+        return {
+          body: {
+            id: 1,
+            name: 'Sunny Kitchen',
+            address: { street1: '10 Oak St', city: 'Boston', state: 'MA', zip: '02110' },
+            menu: [{ id: 'soup', name: 'Tomato Soup', price: 8.5 }],
+          },
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Sunny Kitchen')).toBeInTheDocument()
+    const loginLink = screen.getByRole('link', { name: 'Log in' })
+    expect(loginLink).toHaveAttribute('href', '/oauth2/authorization/ftgo')
+
+    await user.click(screen.getByRole('link', { name: 'See menu' }))
+    expect(await screen.findByText('Tomato Soup')).toBeInTheDocument()
+    expect(screen.getByText('$8.50')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Order and pay/i })).not.toBeInTheDocument()
+  })
+
+  it('shows each role only its own page (consumer, restaurant, courier) and renders a real logout form with CSRF', async () => {
+    document.cookie = 'FTGO_CSRF=token-role-check'
+
+    // 1. Consumer
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 50 } }
+      }
+      if (url === '/restaurants') return { body: [] }
+      return { status: 404 }
+    })
+
+    const { unmount } = render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Restaurants' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Orders' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Kitchen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Deliveries' })).not.toBeInTheDocument()
+
+    const logoutButton = screen.getByRole('button', { name: 'Log out' })
+    const logoutForm = logoutButton.closest('form')
+    expect(logoutForm).toHaveAttribute('method', 'post')
+    expect(logoutForm).toHaveAttribute('action', '/logout')
+    const csrfInput = logoutForm?.querySelector('input[name="_csrf"]') as HTMLInputElement | null
+    expect(csrfInput?.value).toBe('token-role-check')
+    unmount()
+
+    // 2. Restaurant
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      if (url === '/restaurants/mine') {
+        return {
+          body: [
+            {
+              id: 5,
+              name: 'Rita Pasta',
+              address: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+              menu: [{ id: 'p1', name: 'Penne', price: 14 }],
+            },
+          ],
+        }
+      }
+      if (url === '/orders?restaurantId=5') return { body: [] }
+      return { status: 404 }
+    })
+
+    const restaurantRender = render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Kitchen' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Menu' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Orders' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Deliveries' })).not.toBeInTheDocument()
+    restaurantRender.unmount()
+
+    // 3. Courier
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'carl', roles: ['courier'] } }
+      if (url === '/couriers/me') {
+        return { body: { id: 9, firstName: 'Carl', lastName: 'Li', state: 'OFF_DUTY' } }
+      }
+      if (url === '/deliveries') return { body: [] }
+      return { status: 404 }
+    })
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Deliveries' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Start work' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Kitchen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Orders' })).not.toBeInTheDocument()
+  })
+
+  it('sends POST /orders with the right body and fresh X-XSRF-TOKEN header', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=initial-csrf'
+    window.location.hash = '#/restaurants/3'
+
+    const { calls } = installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [
+              { id: 'bread', name: 'Sourdough Loaf', price: 6.5 },
+              { id: 'stew', name: 'Lentil Stew', price: 12 },
+            ],
+          },
+        }
+      }
+      if (url === '/orders' && method === 'POST') {
+        return {
+          status: 201,
+          body: {
+            id: 42,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'AWAITING_PAYMENT',
+            deliveryAddress: {
+              street1: '25 Maple Ave',
+              street2: 'Apt 4',
+              city: 'Cambridge',
+              state: 'MA',
+              zip: '02139',
+            },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 2 }],
+            total: 24,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: null,
+          },
+        }
+      }
+      if (url === '/orders/42') {
+        return {
+          body: {
+            id: 42,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'AWAITING_PAYMENT',
+            deliveryAddress: {
+              street1: '25 Maple Ave',
+              street2: 'Apt 4',
+              city: 'Cambridge',
+              state: 'MA',
+              zip: '02139',
+            },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 2 }],
+            total: 24,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: null,
+          },
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Lentil Stew')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add Lentil Stew' }))
+    await user.click(screen.getByRole('button', { name: 'Add one more Lentil Stew' }))
+
+    await user.type(screen.getByLabelText(/Street address/i), '25 Maple Ave')
+    await user.type(screen.getByLabelText(/Apartment, suite/i), 'Apt 4')
+    await user.type(screen.getByLabelText(/City/i), 'Cambridge')
+    await user.type(screen.getByLabelText(/State/i), 'MA')
+    await user.type(screen.getByLabelText(/ZIP code/i), '02139')
+
+    // Rotate CSRF cookie before submitting to prove it is read fresh on every request
+    document.cookie = 'FTGO_CSRF=rotated-csrf-999'
+
+    await user.click(screen.getByRole('button', { name: /Order and pay \$24\.00/i }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/orders/42')
+    })
+
+    const postCall = calls.find((c) => c.url === '/orders' && c.method === 'POST')
+    expect(postCall).toBeDefined()
+    expect(postCall?.headers['X-XSRF-TOKEN']).toBe('rotated-csrf-999')
+    expect(postCall?.body).toEqual({
+      restaurantId: 3,
+      deliveryAddress: {
+        street1: '25 Maple Ave',
+        street2: 'Apt 4',
+        city: 'Cambridge',
+        state: 'MA',
+        zip: '02139',
+      },
+      items: [{ menuItemId: 'stew', quantity: 2 }],
+      cardToken: 'pm_card_visa',
+    })
+  })
+
+  it('shows why an order is refused, sends to the bank for 3-D Secure, and shows a declined card', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=csrf-123'
+    window.location.hash = '#/restaurants/3'
+
+    installFakeFetch(({ url, method, body }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [{ id: 'stew', name: 'Lentil Stew', price: 12 }],
+          },
+        }
+      }
+      if (url === '/orders' && method === 'POST') {
+        const req = body as { cardToken: string }
+        if (req.cardToken === 'pm_card_visa') {
+          return { status: 422, body: { detail: 'The order is 12.00, but the limit is 10.00' } }
+        }
+        return {
+          status: 201,
+          body: {
+            id: 77,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'AWAITING_PAYMENT',
+            deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 1 }],
+            total: 12,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: null,
+          },
+        }
+      }
+      if (url === '/orders/77') {
+        return {
+          body: {
+            id: 77,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'AWAITING_PAYMENT',
+            deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 1 }],
+            total: 12,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: null,
+          },
+        }
+      }
+      if (url === '/payments/77') {
+        return {
+          body: {
+            reference: 77,
+            state: 'NEEDS_CONFIRMATION',
+            amount: 12,
+            confirmationUrl: 'https://bank.example/confirm/77',
+          },
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Lentil Stew')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add Lentil Stew' }))
+    await user.type(screen.getByLabelText(/Street address/i), '1 Main')
+    await user.type(screen.getByLabelText(/City/i), 'Boston')
+    await user.type(screen.getByLabelText(/ZIP code/i), '02110')
+    await user.click(screen.getByRole('button', { name: /Order and pay/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('the limit is 10.00')
+
+    // Switch to 3-D Secure card and submit
+    await user.click(screen.getByLabelText(/3-D Secure/i))
+    await user.click(screen.getByRole('button', { name: /Order and pay/i }))
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/orders/77')
+    })
+
+    const stream = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+    expect(stream.url).toBe('/tracking/77/stream')
+
+    act(() => {
+      stream.emitTracking({
+        orderId: 77,
+        finished: false,
+        steps: [
+          { step: 'RECEIVED', detail: 'Warm Hearth', at: '2026-01-01T12:00:01Z' },
+          { step: 'CONFIRMATION_NEEDED', detail: null, at: '2026-01-01T12:00:02Z' },
+        ],
+      })
+    })
+
+    const bankLink = await screen.findByRole('link', { name: 'Go to my bank' })
+    expect(bankLink).toHaveAttribute('href', 'https://bank.example/confirm/77')
+    expect(bankLink).not.toHaveAttribute('target', '_blank')
+
+    // a declined card is not an error of the request, the news comes later
+    act(() => {
+      stream.emitTracking({
+        orderId: 77,
+        finished: true,
+        steps: [
+          { step: 'RECEIVED', detail: 'Warm Hearth', at: '2026-01-01T12:00:01Z' },
+          { step: 'PAYMENT_DECLINED', detail: null, at: '2026-01-01T12:00:03Z' },
+        ],
+      })
+    })
+
+    expect(await screen.findByText(/declined this card/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Go to my bank' })).not.toBeInTheDocument()
+    expect(stream.closed).toBe(true)
+  })
+
+  it('closes the live tracking stream when finished is true and when leaving the order page', async () => {
+    window.location.hash = '#/orders/7'
+
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/orders/7') {
+        return {
+          body: {
+            id: 7,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'ACCEPTED',
+            deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 1 }],
+            total: 12,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: '2026-01-01T12:30:00Z',
+          },
+        }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [],
+          },
+        }
+      }
+      return { status: 404 }
+    })
+
+    const { unmount } = render(<App />)
+    await screen.findByText(/Order #7/i)
+
+    expect(FakeEventSource.instances).toHaveLength(1)
+    const stream = FakeEventSource.instances[0]
+    expect(stream.url).toBe('/tracking/7/stream')
+    expect(stream.closed).toBe(false)
+
+    act(() => {
+      stream.emitTracking({
+        orderId: 7,
+        finished: false,
+        steps: [
+          { step: 'RECEIVED', detail: 'Warm Hearth', at: '2026-01-01T12:00:01Z' },
+          { step: 'COURIER_FOUND', detail: 'Carl Li', at: '2026-01-01T12:05:00Z' },
+        ],
+      })
+    })
+
+    expect(await screen.findByText('Courier: Carl Li')).toBeInTheDocument()
+    expect(screen.getAllByText('Carl Li will bring your order').length).toBeGreaterThan(0)
+    expect(stream.closed).toBe(false)
+
+    act(() => {
+      stream.emitTracking({
+        orderId: 7,
+        finished: true,
+        steps: [
+          { step: 'RECEIVED', detail: 'Warm Hearth', at: '2026-01-01T12:00:01Z' },
+          { step: 'COURIER_FOUND', detail: 'Carl Li', at: '2026-01-01T12:05:00Z' },
+          { step: 'DELIVERED', detail: null, at: '2026-01-01T12:35:00Z' },
+        ],
+      })
+    })
+
+    expect(stream.closed).toBe(true)
+    expect(await screen.findByRole('heading', { name: 'Delivered' })).toBeInTheDocument()
+    unmount()
+
+    // Also verify stream closes on unmount even if not finished
+    FakeEventSource.instances = []
+    const second = render(<App />)
+    await screen.findByText(/Order #7/i)
+    const openStream = FakeEventSource.instances[0]
+    expect(openStream.closed).toBe(false)
+    second.unmount()
+    expect(openStream.closed).toBe(true)
+  })
+
+  it('shows 409 conflict message and reloads kitchen orders, and hides READY orders already ON_THE_WAY', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=kitchen-csrf'
+    let kitchenLoads = 0
+
+    installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      if (url === '/restaurants/mine') {
+        return {
+          body: [
+            {
+              id: 5,
+              name: 'Rita Pasta',
+              address: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+              menu: [{ id: 'p1', name: 'Penne', price: 14 }],
+            },
+          ],
+        }
+      }
+      if (url === '/orders?restaurantId=5' && method === 'GET') {
+        kitchenLoads += 1
+        if (kitchenLoads === 1) {
+          return {
+            body: [
+              {
+                id: 101,
+                consumerId: 1,
+                restaurantId: 5,
+                state: 'PLACED',
+                deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+                lines: [{ menuItemId: 'p1', name: 'Penne', price: 14, quantity: 1 }],
+                total: 14,
+                placedAt: '2026-01-01T12:00:00Z',
+                readyBy: null,
+              },
+              {
+                id: 102,
+                consumerId: 1,
+                restaurantId: 5,
+                state: 'READY',
+                deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+                lines: [{ menuItemId: 'p1', name: 'Penne', price: 14, quantity: 2 }],
+                total: 28,
+                placedAt: '2026-01-01T11:30:00Z',
+                readyBy: '2026-01-01T12:00:00Z',
+              },
+              {
+                id: 103,
+                consumerId: 1,
+                restaurantId: 5,
+                state: 'READY',
+                deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+                lines: [{ menuItemId: 'p1', name: 'Penne', price: 14, quantity: 1 }],
+                total: 14,
+                placedAt: '2026-01-01T11:45:00Z',
+                readyBy: '2026-01-01T12:10:00Z',
+              },
+            ],
+          }
+        }
+        return { body: [] }
+      }
+      if (url === '/tracking?order=102&order=103') {
+        return {
+          body: [
+            {
+              orderId: 102,
+              finished: false,
+              steps: [
+                { step: 'READY', detail: null, at: '2026-01-01T11:55:00Z' },
+                { step: 'ON_THE_WAY', detail: null, at: '2026-01-01T11:58:00Z' },
+              ],
+            },
+            {
+              orderId: 103,
+              finished: false,
+              steps: [
+                { step: 'COURIER_FOUND', detail: 'Carl Li', at: '2026-01-01T11:50:00Z' },
+                { step: 'READY', detail: null, at: '2026-01-01T12:00:00Z' },
+              ],
+            },
+          ],
+        }
+      }
+      if (url === '/orders/101/accept' && method === 'POST') {
+        return {
+          status: 409,
+          body: { title: 'Conflict', detail: 'This order was already cancelled by the customer.' },
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Order #101')).toBeInTheDocument()
+    // Order #102 is ON_THE_WAY so it should be moved out of the kitchen; #103 stays in Ready
+    expect(screen.queryByText('Order #102')).not.toBeInTheDocument()
+    expect(screen.getByText('Order #103')).toBeInTheDocument()
+    expect(screen.getByText(/Waiting for Carl Li to pick up/i)).toBeInTheDocument()
+
+    const newCol = screen.getByRole('region', { name: 'New orders' })
+    await user.click(within(newCol).getByRole('button', { name: 'Accept' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This order was already cancelled by the customer.',
+    )
+    await waitFor(() => {
+      expect(kitchenLoads).toBe(2)
+    })
+  })
+
+  it('offers login on 401 without navigating away or wiping form input', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=expired-csrf'
+    window.location.hash = '#/restaurants/3'
+
+    installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [{ id: 'stew', name: 'Lentil Stew', price: 12 }],
+          },
+        }
+      }
+      if (url === '/orders' && method === 'POST') {
+        return { status: 401 }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Lentil Stew')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add Lentil Stew' }))
+    const streetInput = screen.getByLabelText(/Street address/i)
+    await user.type(streetInput, '99 Harbor Rd')
+    await user.type(screen.getByLabelText(/City/i), 'Boston')
+    await user.type(screen.getByLabelText(/ZIP code/i), '02110')
+
+    await user.click(screen.getByRole('button', { name: /Order and pay/i }))
+
+    expect(
+      await screen.findByText(/Your session has ended\. Log in again to continue\./i),
+    ).toBeInTheDocument()
+    const loginLink = screen.getByRole('link', { name: 'Log in' })
+    expect(loginLink).toHaveAttribute('href', '/oauth2/authorization/ftgo')
+
+    // Form input must still be preserved
+    expect(streetInput).toHaveValue('99 Harbor Rd')
+    expect(window.location.hash).toBe('#/restaurants/3')
+  })
+
+  it('lets a courier wait while the kitchen works', async () => {
+    const address = { street1: '2 Main St', city: 'Boston', zip: '02110' }
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'carl', roles: ['courier'] } }
+      if (url === '/couriers/me') {
+        return { body: { id: 9, firstName: 'Carl', lastName: 'Li', state: 'BUSY' } }
+      }
+      return {
+        body: [{
+          orderId: 55, state: 'ASSIGNED', courierId: 9, restaurantName: 'Rita Pasta', pickupAddress: address,
+          deliveryAddress: address, readyBy: '2026-01-01T12:30:00Z', foodReady: false,
+        }],
+      }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByRole('button', { name: 'The kitchen is still working' })).toBeDisabled()
+  })
+
+  it('says that a new menu is saved, and why it is not', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/menu'
+    let answer: MockResponse = {}
+    installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      if (method === 'PUT') return answer
+      return {
+        body: [{
+          id: 3, name: 'Rita Pasta', address: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+          menu: [{ id: '1', name: 'Lasagne', price: 12 }],
+        }],
+      }
+    })
+
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Save menu' }))
+    expect(await screen.findByText('Menu updated.')).toBeInTheDocument()
+
+    answer = { status: 409, body: { detail: 'Somebody else has just changed this menu' } }
+    await user.click(screen.getByRole('button', { name: 'Save menu' }))
+    expect(await screen.findByText('Somebody else has just changed this menu')).toBeInTheDocument()
+  })
+
+  it('opens the same place again after the login', async () => {
+    window.location.hash = '#/orders/7'
+    render(<LoginLink className="" />)
+    // jsdom cannot leave the page
+    window.addEventListener('click', event => event.preventDefault(), { once: true })
+    await userEvent.click(screen.getByRole('link', { name: 'Log in' }))
+
+    window.history.replaceState(null, '', '/')
+    returnToPlace()
+    expect(window.location.hash).toBe('#/orders/7')
+
+    // only once
+    window.history.replaceState(null, '', '/')
+    returnToPlace()
+    expect(window.location.hash).toBe('')
+  })
+
+  it('handles courier 409 on picked-up by showing the message and reloading deliveries', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=courier-csrf'
+    let deliveryLoads = 0
+
+    installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'carl', roles: ['courier'] } }
+      if (url === '/couriers/me') {
+        return { body: { id: 9, firstName: 'Carl', lastName: 'Li', state: 'BUSY' } }
+      }
+      if (url === '/deliveries' && method === 'GET') {
+        deliveryLoads += 1
+        return {
+          body: [
+            {
+              orderId: 55,
+              state: 'ASSIGNED',
+              courierId: 9,
+              restaurantName: 'Rita Pasta',
+              pickupAddress: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+              deliveryAddress: { street1: '77 Pine St', city: 'Boston', zip: '02114' },
+              readyBy: '2026-01-01T12:30:00Z',
+              foodReady: true,
+            },
+          ],
+        }
+      }
+      if (url === '/deliveries/55/picked-up' && method === 'POST') {
+        return {
+          status: 409,
+          body: { title: 'Conflict', detail: 'The kitchen is still preparing this order.' },
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByText('Order #55')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Picked up' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The kitchen is still preparing this order.',
+    )
+    await waitFor(() => {
+      expect(deliveryLoads).toBe(2)
+    })
+  })
+
+  it('asks GET /tracking/{id} when the stream closes with an error and offers login on 401', async () => {
+    window.location.hash = '#/orders/19'
+
+    const { calls } = installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/orders/19') {
+        return {
+          body: {
+            id: 19,
+            consumerId: 1,
+            restaurantId: 3,
+            state: 'PLACED',
+            deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+            lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 1 }],
+            total: 12,
+            placedAt: '2026-01-01T12:00:00Z',
+            readyBy: null,
+          },
+        }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [],
+          },
+        }
+      }
+      if (url === '/tracking/19') {
+        return { status: 401 }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+    await screen.findByText(/Order #19/i)
+
+    const stream = FakeEventSource.instances[0]
+    act(() => {
+      stream.emitClosedError()
+    })
+
+    expect(
+      await screen.findByText(/Your session has ended\. Log in again to continue\./i),
+    ).toBeInTheDocument()
+    expect(calls.some((c) => c.url === '/tracking/19' && c.method === 'GET')).toBe(true)
+  })
+
+  it('asks a first-time consumer for their name on 404 and sends POST /consumers with CSRF', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=new-consumer-csrf'
+    let created = false
+
+    const { calls } = installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        if (!created) return { status: 404 }
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 50 } }
+      }
+      if (url === '/consumers' && method === 'POST') {
+        created = true
+        return { status: 201, body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 50 } }
+      }
+      if (url === '/restaurants') return { body: [] }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'What is your name?' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/First name/i), 'Alice')
+    await user.type(screen.getByLabelText(/Last name/i), 'Ng')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByRole('heading', { name: 'Restaurants' })).toBeInTheDocument()
+    const postConsumer = calls.find((c) => c.url === '/consumers' && c.method === 'POST')
+    expect(postConsumer?.headers['X-XSRF-TOKEN']).toBe('new-consumer-csrf')
+    expect(postConsumer?.body).toEqual({ firstName: 'Alice', lastName: 'Ng' })
+  })
+})

@@ -197,6 +197,7 @@ class OrderModuleTests {
     var list = mvc.get().uri("/orders").with(consumer).exchange();
     assertThat(list).bodyJson().extractingPath("$[*].id").asArray()
         .containsExactly(Integer.valueOf(second), Integer.valueOf(first));
+    assertThat(list).bodyJson().extractingPath("$[0].restaurantName").isEqualTo("Ocakbasi");
     assertThat(list).bodyJson().extractingPath("$[*].total").asArray().containsExactly(21.5, 4.5);
     assertThat(list).bodyJson().extractingPath("$[0].lines[*].quantity").asArray().containsExactly(2, 1);
     assertThat(mvc.get().uri("/orders").with(consumer("nobody yet"))).hasStatusOk().bodyJson().isEqualTo("[]");

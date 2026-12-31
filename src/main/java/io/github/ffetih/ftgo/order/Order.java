@@ -40,6 +40,9 @@ class Order {
 
   private long restaurantId;
 
+  /** A copy, so nobody has to ask for it in a list. */
+  private String restaurantName;
+
   @Embedded
   @AttributeOverride(name = "street1", column = @Column(name = "delivery_street1"))
   @AttributeOverride(name = "street2", column = @Column(name = "delivery_street2"))
@@ -67,9 +70,11 @@ class Order {
   protected Order() {
   }
 
-  Order(long consumerId, long restaurantId, Address deliveryAddress, List<OrderLine> lines, Instant placedAt) {
+  Order(long consumerId, long restaurantId, String restaurantName, Address deliveryAddress, List<OrderLine> lines,
+      Instant placedAt) {
     this.consumerId = consumerId;
     this.restaurantId = restaurantId;
+    this.restaurantName = restaurantName;
     this.deliveryAddress = deliveryAddress;
     this.lines.addAll(lines);
     this.total = lines.stream().map(OrderLine::total).reduce(Money.ZERO, Money::plus);
@@ -119,6 +124,10 @@ class Order {
 
   long getRestaurantId() {
     return restaurantId;
+  }
+
+  String getRestaurantName() {
+    return restaurantName;
   }
 
   Address getDeliveryAddress() {

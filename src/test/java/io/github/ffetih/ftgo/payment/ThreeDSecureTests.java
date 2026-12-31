@@ -103,7 +103,7 @@ class ThreeDSecureTests {
     assertThat(stateNow()).isEqualTo(PaymentState.NEEDS_CONFIRMATION);
     var next = open("http://localhost:" + port + back.getPath() + "?" + back.getQuery());
     assertThat(next.statusCode()).isEqualTo(303);
-    assertThat(next.headers().firstValue("Location")).hasValue("/track.html?order=1");
+    assertThat(next.headers().firstValue("Location")).hasValue("/#/orders/1");
 
     waitForState(PaymentState.PAID);
   }

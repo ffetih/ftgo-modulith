@@ -50,7 +50,7 @@ ftgo:
     client-id: ftgo-modulith
     client-secret: ${FTGO_CLIENT_SECRET:}
   # after the page of the bank
-  after-confirmation: /track.html?order={reference}
+  after-confirmation: /#/orders/{reference}
   stripe:
     # empty: the demo provider. Only a test key works, and it never belongs into a file.
     secret-key: ${STRIPE_SECRET_KEY:}

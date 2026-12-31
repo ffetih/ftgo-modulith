@@ -2,6 +2,7 @@ package io.github.ffetih.ftgo.courier;
 
 import io.github.ffetih.ftgo.order.OrderAccepted;
 import io.github.ffetih.ftgo.order.OrderCancelled;
+import io.github.ffetih.ftgo.order.OrderReady;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,11 @@ class OrderListener {
   @ApplicationModuleListener
   void on(OrderAccepted event) {
     dispatcher.add(event);
+  }
+
+  @ApplicationModuleListener
+  void on(OrderReady event) {
+    dispatcher.foodIsReady(event.orderId());
   }
 
   @ApplicationModuleListener

@@ -17,7 +17,7 @@ class OrderTests {
 
   private static final Instant LATER = NOW.plusSeconds(1800);
 
-  private final Order order = new Order(1, 1, new Address("Istiklal 1", null, "Istanbul", null, "34430"), List.of(
+  private final Order order = new Order(1, 1, "Ocakbasi", new Address("Istiklal 1", null, "Istanbul", null, "34430"), List.of(
       new OrderLine("1", "Lentil soup", Money.of("4.50"), 2),
       new OrderLine("2", "Adana kebab", Money.of("12.50"), 1)), NOW);
 

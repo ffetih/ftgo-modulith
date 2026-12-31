@@ -52,6 +52,8 @@ class Delivery {
 
   private Instant readyBy;
 
+  private boolean foodReady;
+
   protected Delivery() {
   }
 
@@ -67,6 +69,10 @@ class Delivery {
   void assignTo(long courierId) {
     move("assign", Set.of(DeliveryState.WAITING), DeliveryState.ASSIGNED);
     this.courierId = courierId;
+  }
+
+  void foodIsReady() {
+    foodReady = true;
   }
 
   void pickUp() {
@@ -114,6 +120,10 @@ class Delivery {
 
   Instant getReadyBy() {
     return readyBy;
+  }
+
+  boolean isFoodReady() {
+    return foodReady;
   }
 
 }
