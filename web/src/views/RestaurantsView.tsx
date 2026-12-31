@@ -5,6 +5,7 @@ import { AddressFields, cleanAddress, EMPTY_ADDRESS } from '../components/Addres
 import { RatingBadge, ReviewList, useRatings } from '../components/Reviews'
 import { EmptyView, ErrorView, InlineAlert, LoadingView } from '../components/StateViews'
 import { formatAddress, formatMoney } from '../format'
+import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Address, CardToken, Consumer, Restaurant, RestaurantWithMenu } from '../types'
 import type { Route } from '../router'
 
@@ -33,7 +34,7 @@ interface RestaurantsListProps {
 
 export function RestaurantsListView({ onSelect, loggedIn }: RestaurantsListProps) {
   const [restaurants, setRestaurants] = useState<Restaurant[] | null>(null)
-  const ratings = useRatings(restaurants?.map((it) => it.id) ?? [])
+  const ratings = useRatings(restaurants?.map((it) => it.id) ?? [], restaurants)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -56,6 +57,9 @@ export function RestaurantsListView({ onSelect, loggedIn }: RestaurantsListProps
     void load(controller.signal)
     return () => controller.abort()
   }, [load])
+
+  // a new restaurant appears by itself. When it does not work, the old list is good enough.
+  useVisibilityPolling(() => void api.getRestaurants().then(setRestaurants).catch(() => {}), 10_000, restaurants !== null)
 
   return (
     <section className="page-section">

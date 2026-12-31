@@ -7,18 +7,21 @@ import { InlineAlert } from './StateViews'
 const STARS = [1, 2, 3, 4, 5]
 const MEANING = ['', 'Bad', 'Not so good', 'All right', 'Good', 'Excellent']
 
-/** The ratings of these restaurants. It is only an extra, so a page works without them. */
-export function useRatings(restaurantIds: number[]): Map<number, Rating> {
+/**
+ * The ratings of these restaurants. It is only an extra, so a page works without them.
+ * They load again when "list" is another one, also with the same restaurants in it.
+ */
+export function useRatings(restaurantIds: number[], list?: unknown): Map<number, Rating> {
   const [ratings, setRatings] = useState<Map<number, Rating>>(new Map())
   const key = restaurantIds.join()
   useEffect(() => {
     const controller = new AbortController()
     api
       .getRatings(key ? key.split(',').map(Number) : [], controller.signal)
-      .then((list) => setRatings(new Map(list.map((it) => [it.restaurantId, it]))))
+      .then((found) => setRatings(new Map(found.map((it) => [it.restaurantId, it]))))
       .catch(() => {})
     return () => controller.abort()
-  }, [key])
+  }, [key, list])
   return ratings
 }
 

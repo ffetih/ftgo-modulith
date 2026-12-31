@@ -795,6 +795,23 @@ describe('FTGO web application', () => {
     expect(sent.headers['X-XSRF-TOKEN']).toBe('review-csrf')
   })
 
+  it('shows a new restaurant without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let restaurants: unknown[] = []
+      installFakeFetch(({ url }) => (url === '/restaurants' ? { body: restaurants } : { status: 401 }))
+      render(<App />)
+      expect(await screen.findByText('No restaurants yet')).toBeInTheDocument()
+
+      restaurants = [{ id: 1, name: 'Rita Pasta', address: { street1: '2 Main St', city: 'Boston', zip: '02110' } }]
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+
+      expect(await screen.findByText('Rita Pasta')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('opens the same place again after the login', async () => {
     window.location.hash = '#/orders/7'
     render(<LoginLink className="" />)

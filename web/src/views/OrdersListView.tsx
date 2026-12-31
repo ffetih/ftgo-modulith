@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import { EmptyView, ErrorView, LoadingView } from '../components/StateViews'
 import { formatDateTime, formatMoney, ORDER_STATE_LABEL, STEP_LABEL } from '../format'
+import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Order, Tracking } from '../types'
 
 interface OrdersListViewProps {
@@ -15,12 +16,13 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true)
-    setError(null)
+  // silent: the list stays on the page while it loads again, also when that does not work
+  const load = useCallback(async (signal?: AbortSignal, silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const orderList = await api.getOrders(signal)
       setOrders(orderList)
+      setError(null)
 
       if (orderList.length > 0) {
         try {
@@ -41,7 +43,7 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
-      setError(err instanceof Error ? err.message : 'Could not load your orders.')
+      if (!silent) setError(err instanceof Error ? err.message : 'Could not load your orders.')
     } finally {
       setLoading(false)
     }
@@ -52,6 +54,8 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
     void load(controller.signal)
     return () => controller.abort()
   }, [load])
+
+  useVisibilityPolling(() => void load(undefined, true), 10_000, orders !== null)
 
   return (
     <section className="page-section">
