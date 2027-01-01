@@ -27,6 +27,7 @@ image::office.png[The office with two problems, the numbers of today and two ope
 * *No event gets lost*, and there is no Kafka. xref:architecture/events.adoc[How that works]
 * *No money gets lost*, also when the payment provider does not answer. xref:architecture/money.adoc[How that works]
 * *The browser never sees a token.* xref:architecture/login.adoc[How that works]
+* *One can stop, and nobody sees it.* It runs twice in Kubernetes, and Argo CD brings each new version. xref:kubernetes.adoc[How that works]
 
 == Where it comes from
 

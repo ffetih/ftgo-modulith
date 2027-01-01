@@ -1,0 +1,36 @@
+= 10. The cluster takes it from Git
+:description: Why no build may touch the cluster, and why a new version is a commit.
+
+Accepted, 1 January 2027
+
+== The question
+
+A new version is tested and its image is ready. Who brings it into the cluster?
+
+== The decision
+
+Argo CD. It runs in the cluster, looks at `deploy/` on `main`, and makes what stands there.
+
+[cols="1,2"]
+|===
+|Who |What
+
+|The build |tests, and makes an image with the commit as its tag. It does not know the cluster.
+|A person |writes the tag into `deploy/kustomization.yaml`
+|Argo CD |sees the change and brings it, and takes back what somebody has changed by hand
+|===
+
+== What else was possible
+
+* *The build calls `kubectl`.* Then GitHub needs a key to the cluster, and nobody sees when the cluster is different from Git.
+* *Argo CD of the identity provider also brings FTGO.* It could, when it gets a key to our cluster. But we are its customer, and a customer does not give this key away.
+* *A tag like `latest`.* Then Git does not say which version runs, and there is no way back.
+* *A program that writes the new tag by itself.* One step less, but for one cluster the commit of a person is a good moment to think.
+
+== What follows
+
+* To go back is a commit too: `git revert`.
+* A version that does not start hurts nobody, because the old one runs until the new one is ready.
+* A change by hand is gone after a few seconds. Who wants to keep it has to write it into Git.
+* The secrets are not in Git, so somebody has to make them once by hand.
+* Argo CD may bring only this repository, and only into the namespace `ftgo`.

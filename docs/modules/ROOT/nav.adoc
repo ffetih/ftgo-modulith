@@ -21,3 +21,4 @@
 ** xref:decisions/0007-reports-have-their-own-table.adoc[7. Reports have their own table]
 ** xref:decisions/0008-jasperreports.adoc[8. JasperReports for the PDF]
 ** xref:decisions/0009-run-it-twice.adoc[9. Run it twice]
+** xref:decisions/0010-the-cluster-takes-it-from-git.adoc[10. The cluster takes it from Git]

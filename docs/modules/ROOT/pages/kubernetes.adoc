@@ -77,7 +77,7 @@ kubectl apply -f deploy/argocd/ftgo.yaml
 kubectl -n argocd get application ftgo -w
 ----
 
-`deploy/argocd/ftgo.yaml` is not part of `deploy/kustomization.yaml`: what Argo CD may do is not decided by the files that it brings. The secrets are not in Git, so Argo CD does not know them and leaves them alone.
+`deploy/argocd/ftgo.yaml` is not part of `deploy/kustomization.yaml`: what Argo CD may do is not decided by the files that it brings. xref:decisions/0010-the-cluster-takes-it-from-git.adoc[Why we do it like this]. The secrets are not in Git, so Argo CD does not know them and leaves them alone.
 
 To see its page at https://localhost:8443, with the user `admin`:
 

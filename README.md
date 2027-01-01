@@ -14,7 +14,7 @@ microservices is in [ftgo-application](https://github.com/ffetih/ftgo-applicatio
 <img src="docs/modules/ROOT/images/order-and-courier.png" width="560" alt="The live order of the consumer, and the same delivery for the courier">
 
 Java 25, Spring Boot 4, Spring Modulith, PostgreSQL, React. Payments with Stripe and 3-D Secure, login with OpenID
-Connect.
+Connect. It runs twice in Kubernetes, and Argo CD brings each new version.
 
 ## Start it
 
@@ -59,8 +59,8 @@ flowchart BT
   notification --> restaurant
 ```
 
-A line goes to the module that is used. There is never a way back, so `order` does not know that couriers exist. Each module has its own schema in the database, and a test checks that nobody uses more than
-it may.
+A line goes to the module that is used. There is never a way back, so `order` does not know that couriers exist. Each module has
+its own schema in the database, and a test checks that nobody uses more than it may.
 
 The [documentation](https://ffetih.github.io/ftgo-modulith) tells the rest:
 
@@ -72,6 +72,8 @@ The [documentation](https://ffetih.github.io/ftgo-modulith) tells the rest:
 - [Settings and problems](https://ffetih.github.io/ftgo-modulith/operations.html)
 - [All requests](https://ffetih.github.io/ftgo-modulith/api.html), and with a form to try them at
   http://localhost:8094/swagger-ui.html
+- [On Kubernetes](https://ffetih.github.io/ftgo-modulith/kubernetes.html), twice and with Argo CD
+- [Why it is like this](https://ffetih.github.io/ftgo-modulith/decisions/0001-one-application.html), ten decisions
 
 It is made from `docs/`: `cd docs && npm ci && npm run build`, and open `docs/build/site/index.html`.
 
