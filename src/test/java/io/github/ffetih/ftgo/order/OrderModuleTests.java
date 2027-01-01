@@ -228,6 +228,7 @@ class OrderModuleTests {
     assertThat(orders.visibleTo(asked, "somebody else")).isEmpty();
     assertThat(orders.restaurantOfMyOrder(mine, consumerId)).contains(Long.valueOf(restaurantId));
     assertThat(orders.restaurantOfMyOrder(mine, managerId)).isEmpty();
+    assertThat(orders.restaurantOfMyOrder(mine, "somebody else")).isEmpty();
   }
 
   @Test

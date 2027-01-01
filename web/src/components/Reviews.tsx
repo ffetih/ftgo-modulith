@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../api'
 import { formatDate } from '../format'
 import type { Rating, Review } from '../types'
-import { InlineAlert } from './StateViews'
+import { ErrorView, InlineAlert } from './StateViews'
 
 const STARS = [1, 2, 3, 4, 5]
 const MEANING = ['', 'Bad', 'Not so good', 'All right', 'Good', 'Excellent']
@@ -78,7 +78,8 @@ export function ReviewList({ restaurantId }: { restaurantId: number }) {
 /** For an order that has arrived: the form, or what I have already said. */
 export function MyReview({ orderId, restaurantName }: { orderId: number; restaurantName: string }) {
   const [review, setReview] = useState<Review | null>(null)
-  const [state, setState] = useState<'loading' | 'open' | 'sending' | 'done'>('loading')
+  const [state, setState] = useState<'loading' | 'failed' | 'open' | 'sending' | 'done'>('loading')
+  const [attempt, setAttempt] = useState(0)
   const [stars, setStars] = useState(0)
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -93,10 +94,11 @@ export function MyReview({ orderId, restaurantName }: { orderId: number; restaur
         setState('done')
       })
       .catch((err) => {
-        if (err instanceof ApiError && err.status === 404) setState('open')
+        if (controller.signal.aborted) return
+        setState(err instanceof ApiError && err.status === 404 ? 'open' : 'failed')
       })
     return () => controller.abort()
-  }, [orderId])
+  }, [orderId, attempt])
 
   const send = async (event: FormEvent) => {
     event.preventDefault()
@@ -116,6 +118,9 @@ export function MyReview({ orderId, restaurantName }: { orderId: number; restaur
   }
 
   if (state === 'loading') return null
+  if (state === 'failed') {
+    return <ErrorView message="Could not load your review." onRetry={() => setAttempt((n) => n + 1)} />
+  }
   if (review) {
     return (
       <section className="card review" aria-label="Your review">

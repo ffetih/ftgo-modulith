@@ -748,6 +748,7 @@ describe('FTGO web application', () => {
     const user = userEvent.setup()
     document.cookie = 'FTGO_CSRF=review-csrf'
     window.location.hash = '#/orders/7'
+    let reviewsWork = false
     const { calls } = installFakeFetch(({ url, method }) => {
       if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
       if (url === '/consumers/me') {
@@ -761,6 +762,10 @@ describe('FTGO web application', () => {
             placedAt: '2026-01-01T12:00:00Z', readyBy: null,
           },
         }
+      }
+      if (url === '/reviews/7' && !reviewsWork) {
+        reviewsWork = true
+        return { status: 500 }
       }
       if (url === '/reviews' && method === 'POST') {
         return { status: 201, body: { stars: 4, comment: 'Warm', at: '2026-01-01T13:00:00Z' } }
@@ -781,6 +786,8 @@ describe('FTGO web application', () => {
       }),
     )
 
+    expect(await screen.findByText('Could not load your review.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('How was Rita Pasta?')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Send review' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Choose a number of stars first.')

@@ -160,13 +160,15 @@ class PaymentModuleTests {
   }
 
   @Test
-  void leavesARefusedRefundToAPerson() {
+  void leavesARefusedRefundToAPerson(Scenario scenario) {
     when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
     payments.request(1, AMOUNT, "card", "ada");
     waitForState(PaymentState.PAID);
     doThrow(new PaymentRefusedException("charge_disputed", null)).when(provider).refund("pi_1");
 
-    payments.cancel(1);
+    scenario.stimulate(() -> payments.cancel(1))
+        .andWaitForEventOfType(PaymentRefundRefused.class)
+        .toArriveAndVerify(event -> assertThat(event.reference()).isEqualTo(1));
 
     waitForState(PaymentState.REFUND_REFUSED);
   }

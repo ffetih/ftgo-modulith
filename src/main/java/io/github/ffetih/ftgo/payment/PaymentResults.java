@@ -65,7 +65,11 @@ class PaymentResults {
   }
 
   public void refundRefused(UUID paymentId) {
-    repository.findById(paymentId).orElseThrow().refundRefused();
+    var payment = repository.findById(paymentId).orElseThrow();
+    if (payment.getState() == PaymentState.REFUNDING) {
+      payment.refundRefused();
+      events.publishEvent(new PaymentRefundRefused(payment.getReference(), Instant.now()));
+    }
   }
 
   /** Something has happened at the bank. We do not believe what we hear, we ask the provider. */

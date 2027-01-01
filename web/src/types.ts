@@ -79,6 +79,7 @@ export type Step =
   | 'CANCELLED'
   | 'NOTHING_PAID'
   | 'MONEY_BACK'
+  | 'MONEY_NOT_BACK'
 
 export type TrackingStep = {
   step: Step

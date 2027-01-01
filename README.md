@@ -179,7 +179,7 @@ Some banks want to hear from the consumer that it is really him (3-D Secure):
 
 Some answers never change, for example that the amount is too small. Then we do not ask again: the payment is `DECLINED`.
 When Stripe does not give money back, because the bank already argues about it, the payment is `REFUND_REFUSED`. That is
-work for a person, and it is an error in the log.
+work for a person. It is an error in the log, and the consumer sees it at the order.
 
 There are three providers:
 

@@ -74,6 +74,7 @@ export const STEP_LABEL: Record<Step, string> = {
   CANCELLED: 'Order cancelled',
   NOTHING_PAID: 'Nothing was charged',
   MONEY_BACK: 'Refund sent',
+  MONEY_NOT_BACK: 'Your refund needs a person. We look into it',
 }
 
 export function formatStepDetail(step: Step, detail: string | null): string | null {

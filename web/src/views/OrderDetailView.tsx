@@ -217,7 +217,8 @@ export function OrderDetailView({
   const isDeclined =
     reachedSteps.has('PAYMENT_DECLINED') || order?.state === 'PAYMENT_DECLINED'
   const isDelivered = reachedSteps.has('DELIVERED')
-  const isFinished = tracking?.finished || isCancelled || isDeclined || isDelivered
+  // not the same as cancelled: the money can still be on its way
+  const isFinished = tracking ? tracking.finished : isCancelled || isDeclined
 
   const canCancel =
     order !== null &&

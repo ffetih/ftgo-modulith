@@ -11,13 +11,18 @@ import java.util.List;
  */
 record Tracking(long orderId, boolean finished, List<Entry> steps) {
 
+  private static final List<Step> WAY_TO_THE_DOOR = List.of(Step.RECEIVED, Step.PAID, Step.ACCEPTED,
+      Step.COURIER_FOUND, Step.PREPARING, Step.READY, Step.ON_THE_WAY, Step.DELIVERED);
+
   static Tracking of(long orderId, List<Entry> steps) {
     var known = steps.stream().map(Entry::step).toList();
-    var finished = known.contains(Step.DELIVERED)
+    // the last step can be here before an earlier one, so wait for all of them
+    var finished = known.containsAll(WAY_TO_THE_DOOR)
         || known.contains(Step.PAYMENT_DECLINED)
         || known.contains(Step.CANCELLED)
             // the money can still come after the cancel, so wait until we know where it is
-            && (known.contains(Step.MONEY_BACK) || known.contains(Step.NOTHING_PAID));
+            && (known.contains(Step.MONEY_BACK) || known.contains(Step.MONEY_NOT_BACK)
+                || known.contains(Step.NOTHING_PAID));
     return new Tracking(orderId, finished, steps);
   }
 

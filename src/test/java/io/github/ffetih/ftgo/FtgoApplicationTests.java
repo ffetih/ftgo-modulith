@@ -87,6 +87,9 @@ class FtgoApplicationTests {
             "RECEIVED", "PAID", "ACCEPTED", "COURIER_FOUND", "PREPARING", "READY", "ON_THE_WAY", "DELIVERED"));
     await().untilAsserted(() -> assertThat(post(consumer("ada"), "/reviews", """
         {"orderId": %s, "stars": 5}""".formatted(id(order)))).hasStatus(HttpStatus.CREATED));
+    assertThat(post(consumer("other"), "/reviews", """
+        {"orderId": %s, "stars": 1}""".formatted(id(order)))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri("/reviews/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/reviews/ratings?restaurant=" + id(restaurant)))
         .bodyJson().extractingPath("$[0].average").isEqualTo(5.0);
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("ocakbasi"))).hasStatusOk();

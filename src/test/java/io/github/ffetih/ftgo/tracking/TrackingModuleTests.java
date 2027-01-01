@@ -3,11 +3,13 @@ package io.github.ffetih.ftgo.tracking;
 import io.github.ffetih.ftgo.FakeIdentityProvider;
 import io.github.ffetih.ftgo.TestDatabase;
 import io.github.ffetih.ftgo.courier.DeliveryArrived;
+import io.github.ffetih.ftgo.courier.DeliveryPickedUp;
 import io.github.ffetih.ftgo.order.OrderCancelled;
 import io.github.ffetih.ftgo.order.OrderReceived;
 import io.github.ffetih.ftgo.order.Orders;
 import io.github.ffetih.ftgo.payment.PaymentCancelled;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
+import io.github.ffetih.ftgo.payment.PaymentRefundRefused;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,6 +131,32 @@ class TrackingModuleTests {
   }
 
   @Test
+  void endsACancelAlsoWhenTheMoneyDoesNotComeBack() {
+    publish(new PaymentReceived(1, START));
+    publish(new OrderCancelled(1, START.plusSeconds(5)));
+    publish(new PaymentRefundRefused(1, START.plusSeconds(6)));
+
+    waitForSteps(1, Step.PAID, Step.CANCELLED, Step.MONEY_NOT_BACK);
+    assertThat(repository.find(1).finished()).isTrue();
+  }
+
+  @Test
+  void waitsForAnEarlierStepThatComesLate() throws Exception {
+    repository.add(1, Step.RECEIVED, "Ocakbasi", START);
+    addWayToTheCourier();
+    var pictures = new CopyOnWriteArrayList<String>();
+    var stream = listen(1, pictures);
+    await().untilAsserted(() -> assertThat(pictures).hasSize(1));
+
+    publish(new DeliveryArrived(1, START.plusSeconds(1800)));
+    await().untilAsserted(() -> assertThat(pictures.getLast()).contains("DELIVERED", "\"finished\":false"));
+    publish(new DeliveryPickedUp(1, START.plusSeconds(1700)));
+
+    stream.get(10, TimeUnit.SECONDS);
+    assertThat(pictures.getLast()).containsSubsequence("\"finished\":true", "ON_THE_WAY", "DELIVERED");
+  }
+
+  @Test
   void endsACancelWithoutMoney() {
     publish(new OrderCancelled(1, START));
     publish(new PaymentCancelled(1, START.plusSeconds(1)));
@@ -151,6 +179,8 @@ class TrackingModuleTests {
     publish(new OrderReceived(2, "Pizzeria", START));
     waitForSteps(2, Step.RECEIVED);
 
+    addWayToTheCourier();
+    publish(new DeliveryPickedUp(1, START.plusSeconds(1700)));
     publish(new DeliveryArrived(1, START.plusSeconds(1800)));
 
     // the stream ends when the story ends, and the last picture has all of it
@@ -162,8 +192,10 @@ class TrackingModuleTests {
   @Test
   void tellsEverythingToABrowserThatComesLate() throws Exception {
     publish(new OrderReceived(1, "Ocakbasi", START));
+    addWayToTheCourier();
+    publish(new DeliveryPickedUp(1, START.plusSeconds(1700)));
     publish(new DeliveryArrived(1, START.plusSeconds(1800)));
-    waitForSteps(1, Step.RECEIVED, Step.DELIVERED);
+    await().untilAsserted(() -> assertThat(repository.find(1).finished()).isTrue());
 
     var pictures = new CopyOnWriteArrayList<String>();
     listen(1, pictures).get(10, TimeUnit.SECONDS);
@@ -195,6 +227,12 @@ class TrackingModuleTests {
           .as(path)
           .isEqualTo(404);
     }
+  }
+
+  /** From the money to the food that waits for its courier. */
+  private void addWayToTheCourier() {
+    var steps = List.of(Step.PAID, Step.ACCEPTED, Step.COURIER_FOUND, Step.PREPARING, Step.READY);
+    steps.forEach(step -> repository.add(1, step, null, START.plusSeconds(60L * (steps.indexOf(step) + 1))));
   }
 
   private CompletableFuture<Void> listen(long orderId, List<String> pictures) {

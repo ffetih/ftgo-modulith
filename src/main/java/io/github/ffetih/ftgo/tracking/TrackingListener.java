@@ -12,6 +12,7 @@ import io.github.ffetih.ftgo.payment.PaymentCancelled;
 import io.github.ffetih.ftgo.payment.PaymentConfirmationNeeded;
 import io.github.ffetih.ftgo.payment.PaymentDeclined;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
+import io.github.ffetih.ftgo.payment.PaymentRefundRefused;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -61,6 +62,11 @@ class TrackingListener {
   @ApplicationModuleListener
   void on(PaymentRefunded event) {
     add(event.reference(), Step.MONEY_BACK, null, event.at());
+  }
+
+  @ApplicationModuleListener
+  void on(PaymentRefundRefused event) {
+    add(event.reference(), Step.MONEY_NOT_BACK, null, event.at());
   }
 
   @ApplicationModuleListener
