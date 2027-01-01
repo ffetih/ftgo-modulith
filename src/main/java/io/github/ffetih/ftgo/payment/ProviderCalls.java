@@ -2,6 +2,7 @@ package io.github.ffetih.ftgo.payment;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -14,6 +15,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 class ProviderCalls {
 
   private static final Logger LOG = LoggerFactory.getLogger(ProviderCalls.class);
+
+  private static final int ATTEMPTS = 3;
 
   private final PaymentRepository repository;
 
@@ -31,7 +34,8 @@ class ProviderCalls {
   @TransactionalEventListener
   void on(ChargeRequested event) {
     var payment = repository.findById(event.paymentId()).orElseThrow();
-    results.charged(payment.getId(), ask(payment));
+    var answer = ask(payment);
+    write(() -> results.charged(payment.getId(), answer));
   }
 
   @Async
@@ -40,11 +44,29 @@ class ProviderCalls {
     var payment = repository.findById(event.paymentId()).orElseThrow();
     try {
       provider.refund(payment.getChargeId());
-      results.refunded(payment.getId());
+      write(() -> results.refunded(payment.getId()));
     } catch (PaymentRefusedException e) {
       LOG.error("Somebody has to look at payment {}, the provider does not give the money back: {}",
           payment.getId(), e.getMessage());
-      results.refundRefused(payment.getId());
+      write(() -> results.refundRefused(payment.getId()));
+    }
+  }
+
+  /**
+   * The webhook and the consumer who comes back from his bank often tell us the same in the same moment. Then two of us
+   * have the same answer, and only one can write it. The other one looks again, and normally has nothing left to do.
+   */
+  private static void write(Runnable result) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        result.run();
+        return;
+      } catch (OptimisticLockingFailureException e) {
+        if (attempt == ATTEMPTS) {
+          throw e;
+        }
+        LOG.info("Somebody else has just changed the same payment, so we look again");
+      }
     }
   }
 

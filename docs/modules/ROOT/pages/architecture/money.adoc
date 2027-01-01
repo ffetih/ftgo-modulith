@@ -48,6 +48,8 @@ sequenceDiagram
 
 Both messages can be forged, late or lost. So they only tell us to ask Stripe, and only that answer counts.
 
+The webhook and alice often arrive in the same moment. Then we ask Stripe twice and hear the same twice, but only one of the two can write it. The other one looks again, and sees that there is nothing left to do. So the order is paid once.
+
 After 15 minutes without an answer we close the payment. If the consumer was faster, we find it here at the latest.
 
 == When money does not go back
