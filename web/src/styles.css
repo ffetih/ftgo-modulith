@@ -41,6 +41,9 @@
   --danger-text-light: #942325;
   --danger-text-dark: #f49798;
 
+  --star-light: #b45309;
+  --star-dark: #fbbf24;
+
   --focus-light: #0f56b3;
   --focus-dark: #8cc2ff;
 
@@ -61,6 +64,7 @@
   --warn-text: var(--warn-text-light);
   --danger-bg: var(--danger-bg-light);
   --danger-text: var(--danger-text-light);
+  --star: var(--star-light);
   --focus: var(--focus-light);
   --shadow: 0 1px 3px rgb(34 29 24 / 0.06), 0 6px 18px rgb(34 29 24 / 0.04);
 
@@ -99,6 +103,7 @@
     --warn-text: var(--warn-text-dark);
     --danger-bg: var(--danger-bg-dark);
     --danger-text: var(--danger-text-dark);
+    --star: var(--star-dark);
     --focus: var(--focus-dark);
     --shadow: 0 1px 3px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.25);
   }
@@ -122,6 +127,7 @@
     --warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
     --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
     --danger-text: light-dark(var(--danger-text-light), var(--danger-text-dark));
+    --star: light-dark(var(--star-light), var(--star-dark));
     --focus: light-dark(var(--focus-light), var(--focus-dark));
   }
 }
@@ -1520,7 +1526,7 @@ legend {
 }
 
 .star {
-  color: light-dark(#b45309, #fbbf24);
+  color: var(--star);
 }
 
 .star-empty {
@@ -1566,9 +1572,12 @@ legend {
 }
 
 .star-row label {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
   font-size: 2.2rem;
   line-height: 1;
-  padding: 0.15rem;
   cursor: pointer;
 }
 

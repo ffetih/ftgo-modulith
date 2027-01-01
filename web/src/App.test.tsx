@@ -819,6 +819,81 @@ describe('FTGO web application', () => {
     }
   })
 
+  it('opens both pages for somebody who cooks and drives', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/'
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant', 'courier'] } }
+      if (url === '/couriers/me') return { body: { id: 9, firstName: 'Rita', lastName: 'Li', state: 'FREE' } }
+      if (url === '/restaurants/mine' || url === '/deliveries') return { body: [] }
+      return { status: 404 }
+    })
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kitchen' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Deliveries' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Deliveries' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Kitchen' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kitchen' })).toBeInTheDocument()
+  })
+
+  it('says that the session is over, not that the server is away, and stops asking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      window.location.hash = '#/'
+      let loggedIn = true
+      const { calls } = installFakeFetch(({ url }) => {
+        if (url === '/me') return { body: { name: 'carl', roles: ['courier'] } }
+        if (!loggedIn) return { status: 401 }
+        if (url === '/couriers/me') return { body: { id: 9, firstName: 'Carl', lastName: 'Li', state: 'FREE' } }
+        return { body: [] }
+      })
+      render(<App />)
+      expect(await screen.findByText(/Ready for a delivery/)).toBeInTheDocument()
+
+      loggedIn = false
+      await act(() => vi.advanceTimersByTimeAsync(5_000))
+      expect(await screen.findByText(/Your session has ended/)).toBeInTheDocument()
+      expect(screen.queryByText(/We cannot reach the server/)).not.toBeInTheDocument()
+
+      const asked = calls.length
+      await act(() => vi.advanceTimersByTimeAsync(20_000))
+      expect(calls).toHaveLength(asked)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the menu that somebody types when the list does not load', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/menu'
+    let works = true
+    installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      if (method === 'PUT') {
+        works = false
+        return { status: 409, body: { detail: 'Somebody else has just changed this menu' } }
+      }
+      if (url === '/restaurants/mine' && works) {
+        return {
+          body: [{
+            id: 3, name: 'Rita Pasta', address: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+            menu: [{ id: 'stew', name: 'Stew', price: 12 }],
+          }],
+        }
+      }
+      return { status: 500 }
+    })
+    render(<App />)
+    await screen.findByRole('button', { name: 'Save menu' })
+    await user.type(screen.getByDisplayValue('Stew'), ' of the day')
+    await user.click(screen.getByRole('button', { name: 'Save menu' }))
+
+    expect(await screen.findByText('Somebody else has just changed this menu')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Stew of the day')).toBeInTheDocument()
+  })
+
   it('opens the same place again after the login', async () => {
     window.location.hash = '#/orders/7'
     render(<LoginLink className="" />)

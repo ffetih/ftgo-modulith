@@ -186,8 +186,12 @@ export function App() {
       )
     }
 
-    // Restaurant views
-    if (isRestaurant && (route.name === 'kitchen' || route.name === 'menu' || !isConsumer)) {
+    // Restaurant views, and its first page for who is not also a consumer
+    const wantsDeliveries = isCourier && route.name === 'deliveries'
+    if (
+      isRestaurant &&
+      (route.name === 'kitchen' || route.name === 'menu' || (!isConsumer && !wantsDeliveries))
+    ) {
       return (
         <RestaurantView
           mode={route.name === 'menu' ? 'menu' : 'kitchen'}

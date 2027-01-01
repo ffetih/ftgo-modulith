@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { onUnauthorized } from '../api'
 
 export function useVisibilityPolling(callback: () => void, intervalMs: number, enabled: boolean) {
   const savedCallback = useRef(callback)
@@ -11,9 +12,10 @@ export function useVisibilityPolling(callback: () => void, intervalMs: number, e
     if (!enabled) return
 
     let timerId: number | null = null
+    let loggedOut = false
 
     const start = () => {
-      if (timerId !== null) return
+      if (timerId !== null || loggedOut) return
       timerId = window.setInterval(() => {
         if (document.visibilityState !== 'hidden') {
           savedCallback.current()
@@ -31,7 +33,7 @@ export function useVisibilityPolling(callback: () => void, intervalMs: number, e
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         stop()
-      } else {
+      } else if (!loggedOut) {
         savedCallback.current()
         start()
       }
@@ -41,8 +43,15 @@ export function useVisibilityPolling(callback: () => void, intervalMs: number, e
       start()
     }
 
+    // the login loads the page again, so nobody has to start it later
+    const forget = onUnauthorized(() => {
+      loggedOut = true
+      stop()
+    })
+
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
+      forget()
       stop()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }

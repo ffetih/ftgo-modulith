@@ -118,7 +118,8 @@ export function OrderDetailView({
           stream.close()
         }
 
-        if (lastStepCountRef.current !== -1 && next.steps.length !== lastStepCountRef.current) {
+        // also for the first one: it can be newer than the order that we have
+        if (next.steps.length !== lastStepCountRef.current) {
           void loadOrder()
         }
         lastStepCountRef.current = next.steps.length

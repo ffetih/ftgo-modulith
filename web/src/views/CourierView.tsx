@@ -48,7 +48,7 @@ export function CourierView() {
         const msg = err instanceof Error ? err.message : 'Could not load your courier profile.'
         if (!options?.silent) {
           setError(msg)
-        } else {
+        } else if (!(err instanceof ApiError && err.status === 401)) {
           setOffline(true)
         }
       }

@@ -317,7 +317,7 @@ function KitchenBoard({ restaurant }: KitchenBoardProps) {
         const msg = err instanceof Error ? err.message : 'Could not load kitchen orders.'
         if (!options?.silent) {
           setError(msg)
-        } else {
+        } else if (!(err instanceof ApiError && err.status === 401)) {
           setOffline(true)
         }
       } finally {
@@ -747,8 +747,10 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
 
   // silent: what is open stays open, or its message would be lost
   const loadMine = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
-    if (!options?.silent) setLoading(true)
-    setError(null)
+    if (!options?.silent) {
+      setLoading(true)
+      setError(null)
+    }
     try {
       const list = await api.getMyRestaurants(options?.signal)
       setRestaurants(list)
@@ -758,6 +760,7 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
       })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (options?.silent) return
       setError(err instanceof Error ? err.message : 'Could not load your restaurants.')
     } finally {
       setLoading(false)
@@ -769,6 +772,9 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
     void loadMine({ signal: controller.signal })
     return () => controller.abort()
   }, [loadMine])
+
+  // who goes to another page does not want the form any more
+  useEffect(() => setOpeningNew(false), [mode])
 
   const selectedRestaurant = useMemo(
     () => restaurants?.find((r) => r.id === selectedId) ?? restaurants?.[0] ?? null,
