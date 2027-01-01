@@ -46,6 +46,10 @@ class ProviderCalls {
   @TransactionalEventListener
   void on(RefundRequested event) {
     var payment = repository.findById(event.paymentId()).orElseThrow();
+    if (payment.getState() != PaymentState.REFUNDING) {
+      // the same event comes again
+      return;
+    }
     try {
       provider.refund(payment.getChargeId());
       write(() -> results.refunded(payment.getId()));
@@ -76,14 +80,13 @@ class ProviderCalls {
 
   private ChargeResult ask(Payment payment) {
     try {
-      var chargeId = payment.getChargeId();
-      if (chargeId == null) {
-        chargeId = results.opened(payment.getId(), provider.open(payment.getId().toString(), payment.getAmount()));
-      }
+      var now = payment.getChargeId() == null
+          ? results.opened(payment.getId(), provider.open(payment.getId().toString(), payment.getAmount()))
+          : payment;
       // also when it is cancelled: an earlier call can have taken the money, only the provider knows
-      return payment.getState().isClosing()
-          ? provider.close(chargeId)
-          : provider.charge(chargeId, payment.getCardToken());
+      return now.getState().isClosing()
+          ? provider.close(now.getChargeId())
+          : provider.charge(now.getChargeId(), now.getCardToken());
     } catch (PaymentRefusedException e) {
       LOG.warn("The provider does not take payment {}: {}", payment.getId(), e.getMessage());
       return ChargeResult.NOT_PAID;

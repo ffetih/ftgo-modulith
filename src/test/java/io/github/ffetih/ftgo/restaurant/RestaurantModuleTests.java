@@ -17,8 +17,10 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static io.github.ffetih.ftgo.TestUsers.consumer;
 import static io.github.ffetih.ftgo.TestUsers.restaurant;
@@ -214,6 +216,21 @@ class RestaurantModuleTests {
 
     waited(id, "61 seconds");
     assertThat(changeContact(id, OWNER, "\"other@example.com\"")).hasStatusOk();
+  }
+
+  @Test
+  void sendsNotManyCodesForManyRestaurants() {
+    long id = 0;
+    for (int i = 0; i <= Contacts.RESTAURANTS_IN_AN_HOUR; i++) {
+      var restaurant = new Restaurant("has many", "Ocakbasi " + i, ADDRESS, List.of(LENTIL_SOUP));
+      if (i < Contacts.RESTAURANTS_IN_AN_HOUR) {
+        restaurant.newContact("rita@example.com", UUID.randomUUID(), "12345678", Instant.now());
+      }
+      id = repository.save(restaurant).getId();
+    }
+
+    assertThat(changeContact(id, restaurant("has many"), "\"rita@example.com\""))
+        .hasStatus(HttpStatus.TOO_MANY_REQUESTS);
   }
 
   @Test

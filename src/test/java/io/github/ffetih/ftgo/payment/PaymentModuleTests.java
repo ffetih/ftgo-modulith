@@ -129,7 +129,7 @@ class PaymentModuleTests {
     payments.request(1, AMOUNT, "card", "ada");
     waitForState(PaymentState.DECLINED);
 
-    payments.cancel(1);
+    assertThat(payments.cancel(1)).isFalse();
 
     assertThat(stateOf(1)).isEqualTo(PaymentState.DECLINED);
     verify(provider, never()).refund(any());

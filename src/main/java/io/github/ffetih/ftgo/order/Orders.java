@@ -25,11 +25,11 @@ public class Orders {
     this.restaurants = restaurants;
   }
 
-  /** The consumer and the restaurant of an order may see it, nobody else. */
+  /** The consumer may see his order, and the restaurant when it is paid. Nobody else. */
   public boolean isVisibleTo(long orderId, String userId) {
     return repository.findById(orderId)
         .filter(order -> consumers.isUser(order.getConsumerId(), userId)
-            || restaurants.isManager(order.getRestaurantId(), userId))
+            || order.isForTheRestaurant() && restaurants.isManager(order.getRestaurantId(), userId))
         .isPresent();
   }
 
@@ -39,7 +39,7 @@ public class Orders {
     var restaurantIds = restaurants.idsOf(userId);
     return repository.findByIdIn(orderIds).stream()
         .filter(order -> consumerId.filter(id -> id == order.getConsumerId()).isPresent()
-            || restaurantIds.contains(order.getRestaurantId()))
+            || order.isForTheRestaurant() && restaurantIds.contains(order.getRestaurantId()))
         .map(Order::getId)
         .collect(Collectors.toSet());
   }

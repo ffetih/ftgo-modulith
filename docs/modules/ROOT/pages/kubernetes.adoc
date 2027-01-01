@@ -104,7 +104,7 @@ First comes a new one, and only when it is ready, an old one goes:
 . It closes the live pages. The browsers connect again, now to another one.
 . It ends the requests that still run, and stops.
 
-For a moment the old and the new version run together with the same database. So a migration must never take away something that the old version still needs.
+For a moment the old and the new version run together with the same database. So a migration must never take away something that the old version still needs, and never ask for something that it does not know, for example a new column that cannot be empty. That comes one version later.
 
 == What Kubernetes asks
 

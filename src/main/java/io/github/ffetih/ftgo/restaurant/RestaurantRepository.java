@@ -3,6 +3,7 @@ package io.github.ffetih.ftgo.restaurant;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.repository.CrudRepository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,5 +19,7 @@ interface RestaurantRepository extends CrudRepository<Restaurant, Long> {
 
   @EntityGraph(attributePaths = "menu")
   List<Restaurant> findByManagerIdOrderById(String managerId);
+
+  long countByManagerIdAndContactCodeAtAfter(String managerId, Instant time);
 
 }

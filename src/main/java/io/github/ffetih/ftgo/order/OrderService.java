@@ -77,8 +77,8 @@ class OrderService {
     if (!restaurants.isManager(restaurantId, userId)) {
       return List.of();
     }
-    var hidden = List.of(OrderState.AWAITING_PAYMENT, OrderState.PAYMENT_DECLINED);
-    return repository.findByIdInOrderByIdDesc(repository.newestOfRestaurant(restaurantId, hidden, LONGEST_LIST));
+    return repository.findByIdInOrderByIdDesc(
+        repository.newestOfRestaurant(restaurantId, OrderState.NOT_PAID, LONGEST_LIST));
   }
 
   /** Comes too late when the order is already cancelled. Then the payment module gives the money back. */
@@ -123,7 +123,10 @@ class OrderService {
   public Order cancel(long orderId, String userId) {
     var order = get(orderId, userId);
     order.cancel();
-    payments.cancel(orderId);
+    if (!payments.cancel(orderId)) {
+      // the bank was faster, and we only have not heard it yet
+      throw new WrongOrderStateException("cancel", OrderState.PAYMENT_DECLINED);
+    }
     events.publishEvent(new OrderCancelled(orderId, Instant.now()));
     return order;
   }
@@ -140,7 +143,7 @@ class OrderService {
   }
 
   private boolean isRestaurant(Order order, String userId) {
-    return restaurants.isManager(order.getRestaurantId(), userId);
+    return order.isForTheRestaurant() && restaurants.isManager(order.getRestaurantId(), userId);
   }
 
   /** What the consumer wants, and how many. */

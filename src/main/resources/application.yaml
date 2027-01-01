@@ -16,11 +16,6 @@ spring:
         schema: events
       # what is done goes out of the table, or it would grow for ever
       completion-mode: delete
-      # an event without a result after this time counts as failed, for example because the application was stopped
-      staleness:
-        published: 1m
-        processing: 1m
-        resubmitted: 1m
   session:
     jdbc:
       # Flyway creates it

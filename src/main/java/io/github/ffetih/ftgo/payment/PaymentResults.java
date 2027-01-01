@@ -26,11 +26,11 @@ class PaymentResults {
     this.events = events;
   }
 
-  /** Returns the id that counts. */
-  public String opened(UUID paymentId, String chargeId) {
+  /** Returns the payment as it is now: the id that counts, and maybe somebody has cancelled it in the meantime. */
+  public Payment opened(UUID paymentId, String chargeId) {
     var payment = repository.findById(paymentId).orElseThrow();
     payment.opened(chargeId);
-    return payment.getChargeId();
+    return payment;
   }
 
   public void charged(UUID paymentId, ChargeResult result) {
