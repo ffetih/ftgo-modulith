@@ -21,6 +21,11 @@ spring:
         published: 1m
         processing: 1m
         resubmitted: 1m
+  session:
+    jdbc:
+      # Flyway creates it
+      table-name: sessions.spring_session
+      initialize-schema: never
   mvc:
     problemdetails:
       enabled: true

@@ -16,8 +16,6 @@ import io.github.ffetih.ftgo.payment.PaymentRefundRefused;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 
@@ -27,11 +25,11 @@ class TrackingListener {
 
   private final TrackingRepository repository;
 
-  private final TrackingStreams streams;
+  private final TrackingNews news;
 
-  TrackingListener(TrackingRepository repository, TrackingStreams streams) {
+  TrackingListener(TrackingRepository repository, TrackingNews news) {
     this.repository = repository;
-    this.streams = streams;
+    this.news = news;
   }
 
   @ApplicationModuleListener
@@ -104,17 +102,9 @@ class TrackingListener {
     add(event.orderId(), Step.DELIVERED, null, event.at());
   }
 
-  /** Tells the browsers only after the commit, before that they could not read it. */
   private void add(long orderId, Step step, String detail, Instant at) {
     if (repository.add(orderId, step, detail, at)) {
-      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-
-        @Override
-        public void afterCommit() {
-          streams.refresh(orderId);
-        }
-
-      });
+      news.tell(orderId);
     }
   }
 

@@ -75,8 +75,21 @@ Under "Statements by mail" an admin sees each one:
 |No address |the restaurant has not given one
 |===
 
-== What it cannot do yet
+== Run more than one
 
-*Run twice at the same time.* The sessions and the live pages are in the memory of one application. With two of them, a user would have to log in again and again, and would miss changes. This comes next.
+Start as many as you want with the same database. They share the login, the live pages and the work. xref:decisions/0009-run-it-twice.adoc[How that works]
+
+Each one keeps up to ten connections to the database open, and one of them only waits for news about orders.
+
+== All users get an error after an update
+
+A session in the database is a saved Java object. A new version of Spring Security can change it, and then the old ones cannot be read. End all sessions, everybody has to log in again:
+
+[source,sql]
+----
+delete from sessions.spring_session;
+----
+
+== What it cannot do yet
 
 *Confirm a mail address.* See xref:architecture/statements.adoc[Statements and mails].

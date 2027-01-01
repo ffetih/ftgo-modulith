@@ -1,6 +1,8 @@
 package io.github.ffetih.ftgo;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,8 +18,10 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
@@ -26,7 +30,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistrations;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.SupplierClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -100,7 +104,7 @@ class SecurityConfiguration {
         })
         .oauth2Login(login -> login
             .loginPage(START_LOGIN)
-            .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
+            .authorizedClientRepository(new NoTokens())
             .tokenEndpoint(token -> token.accessTokenResponseClient(tokenClient()))
             .userInfoEndpoint(user -> user.oidcUserService(request -> user(request, tokens)))
             // not back to the login page, or a wrong secret sends the browser around in a circle
@@ -226,6 +230,32 @@ class SecurityConfiguration {
           .toList();
     }
     return List.of();
+  }
+
+  /**
+   * After the login nobody here needs the access token any more. So we forget it, or it would be in the session, and
+   * with it in the database, together with our secret.
+   */
+  private static class NoTokens implements OAuth2AuthorizedClientRepository {
+
+    @Override
+    public <T extends OAuth2AuthorizedClient> T loadAuthorizedClient(String client, Authentication user,
+        HttpServletRequest request) {
+      return null;
+    }
+
+    @Override
+    public void saveAuthorizedClient(OAuth2AuthorizedClient client, Authentication user, HttpServletRequest request,
+        HttpServletResponse response) {
+      // on purpose
+    }
+
+    @Override
+    public void removeAuthorizedClient(String client, Authentication user, HttpServletRequest request,
+        HttpServletResponse response) {
+      // there is none
+    }
+
   }
 
 }

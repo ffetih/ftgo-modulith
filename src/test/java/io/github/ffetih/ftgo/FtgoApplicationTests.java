@@ -47,7 +47,7 @@ class FtgoApplicationTests {
   void givesEveryModuleItsOwnSchema() {
     assertThat(jdbc.sql("select schema_name from information_schema.schemata").query(String.class).list())
         .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking", "reviews", "reports",
-            "notifications");
+            "notifications", "sessions");
   }
 
   @Test

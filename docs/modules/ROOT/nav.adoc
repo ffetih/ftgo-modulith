@@ -19,3 +19,4 @@
 ** xref:decisions/0006-server-sent-events.adoc[6. Server-sent events]
 ** xref:decisions/0007-reports-have-their-own-table.adoc[7. Reports have their own table]
 ** xref:decisions/0008-jasperreports.adoc[8. JasperReports for the PDF]
+** xref:decisions/0009-run-it-twice.adoc[9. Run it twice]

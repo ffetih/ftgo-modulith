@@ -9,7 +9,7 @@ The page runs in the browser and needs to know who the user is. Who keeps the to
 
 == The decision
 
-The server logs in and keeps the tokens. The browser gets a session cookie that no script can read. This is called _backend for frontend_. Programs still send a token, and both ways have the same rules after that.
+The server logs in, and the tokens never reach the browser. It gets a session cookie that no script can read. This is called _backend for frontend_. Programs still send a token, and both ways have the same rules after that.
 
 == What else was possible
 
@@ -20,4 +20,4 @@ The server logs in and keeps the tokens. The browser gets a session cookie that 
 
 * A bad script can do things while the page is open, but it cannot take the login with it.
 * We need protection against requests from other pages (CSRF).
-* The server has to remember sessions. They are in its memory now, and have to move to the database before a second application can run.
+* The server has to remember sessions. They are in the database, see xref:decisions/0009-run-it-twice.adoc[decision 9].

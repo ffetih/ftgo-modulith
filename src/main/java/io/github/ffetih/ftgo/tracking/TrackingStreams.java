@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The browsers that are listening now. An open stream needs a connection, but no thread. */
+/** The browsers that are listening to this application now. An open stream needs a connection, but no thread. */
 @Component
 class TrackingStreams {
 
@@ -48,6 +48,11 @@ class TrackingStreams {
   @Async
   public void refresh(long orderId) {
     streams.getOrDefault(orderId, Set.of()).forEach(Stream::sendPicture);
+  }
+
+  @Async
+  public void refreshAll() {
+    streams.values().forEach(all -> all.forEach(Stream::sendPicture));
   }
 
   /** Something small from time to time. Without it, a proxy closes the stream, and we do not see who has gone. */

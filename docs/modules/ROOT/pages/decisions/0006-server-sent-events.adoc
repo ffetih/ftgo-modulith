@@ -20,4 +20,4 @@ Server-sent events: one request stays open, and the server writes into it. It al
 
 * The browser connects again by itself, and misses nothing because it gets the whole story.
 * A cookie works with it, a token only in programs.
-* The open requests are in the memory of one application. Before a second one can run, they have to tell each other what is new. PostgreSQL can do this with `LISTEN` and `NOTIFY`.
+* Each running application knows only its own open requests. They tell each other what is new, see xref:decisions/0009-run-it-twice.adoc[decision 9].

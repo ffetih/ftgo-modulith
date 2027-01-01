@@ -1,0 +1,36 @@
+= 9. Run it twice, with PostgreSQL and nothing more
+:description: How several running applications share what they know, without Redis.
+
+Accepted, 1 January 2027
+
+== The question
+
+With two running applications, one can stop and nobody sees it, for example for a new version. But three things were only in the memory of one: who has logged in, which browsers watch an order, and who tries failed events again.
+
+== The decision
+
+All three use the database that we have already.
+
+[cols="1,3"]
+|===
+|What |How
+
+|The login |Spring Session keeps it in the schema `sessions`
+|The live page |`NOTIFY` tells all applications that an order has changed, and each one looks for its own browsers
+|Failed events |a lock in the database, so only one of them sends events again at a time
+|===
+
+== What else was possible
+
+* *Redis.* It is faster for sessions, and can also bring news. But it is one more thing to run, and for this traffic PostgreSQL is fast enough.
+* *Always send a user to the same application.* Simple, but when this one stops, its users have to log in again. And the restaurant can still be at another one than the consumer.
+* *The login in a signed cookie.* Then nothing has to be saved, but a logout cannot end it.
+
+== What follows
+
+* A user can come to any of them, and a logout is for all.
+* Each request with a cookie reads the session from the database.
+* The session holds no access token and no secret, because we forget them after the login.
+* `NOTIFY` forgets what it says while nobody listens. So after a lost connection, each application looks at all its orders once.
+* A session is a saved Java object. After a new version of Spring Security it may not be readable, see xref:operations.adoc[Settings and problems].
+* A payment that nobody confirms can be found by two applications at once. The version of the row lets only one win.

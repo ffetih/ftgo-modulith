@@ -59,4 +59,6 @@ The courier who is free for the longest time. When nobody is free, the delivery 
 
 The page of an order changes by itself. `tracking` writes down each step that it hears, and sends the whole story after every change. So a browser that was away for a moment misses nothing.
 
+The restaurant can be at another running application than the consumer. So the news goes through PostgreSQL (`NOTIFY`), and each application tells its own browsers.
+
 The steps can arrive in any order, and they carry the time when they happened. The stream stays open until all steps are there.

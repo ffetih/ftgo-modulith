@@ -24,7 +24,7 @@ flowchart LR
 
 The order and its event are saved together. If the application stops in this moment, both are there or none of them. This is the _transactional outbox_ pattern, and Spring Modulith brings it. The table is `events.event_publication`.
 
-An event without a result after one minute counts as failed, for example because the application was stopped in the middle. `EventRetry` sends it again.
+An event without a result after one minute counts as failed, for example because the application was stopped in the middle. `EventRetry` sends it again. With more than one running application, only one does this at a time.
 
 == What a listener has to be ready for
 
