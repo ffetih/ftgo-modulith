@@ -22,7 +22,6 @@ import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -45,7 +44,7 @@ class ReportController {
   List<Day> days(
       @RequestParam(name = "days", defaultValue = "14") @Min(1) @Max(90) int days,
       @RequestParam(name = "zone", defaultValue = "UTC") String zone) {
-    var place = place(zone);
+    var place = TimeZones.named(zone);
     var today = LocalDate.now(place);
     return repository.days(today.minusDays(days - 1), today, place);
   }
@@ -56,7 +55,7 @@ class ReportController {
   List<RestaurantNumbers> restaurants(
       @RequestParam(name = "days", defaultValue = "30") @Min(1) @Max(90) int days,
       @RequestParam(name = "zone", defaultValue = "UTC") String zone) {
-    var place = place(zone);
+    var place = TimeZones.named(zone);
     return repository.restaurants(LocalDate.now(place).minusDays(days - 1).atStartOfDay(place).toInstant());
   }
 
@@ -83,14 +82,6 @@ class ReportController {
     if (!repository.refundDone(orderId, user.getName(), Instant.now())) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-  }
-
-  /** Only names: for PostgreSQL, "+03:00" is a place in the west. */
-  private static ZoneId place(String zone) {
-    if (!ZoneId.getAvailableZoneIds().contains(zone)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This is not a time zone, try Europe/Istanbul");
-    }
-    return ZoneId.of(zone);
   }
 
   record Problems(List<RefusedRefund> refusedRefunds, List<StuckEvent> stuckEvents) {

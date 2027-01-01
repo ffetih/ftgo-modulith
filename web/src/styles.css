@@ -1940,3 +1940,28 @@ legend {
   min-width: 9rem;
   white-space: normal;
 }
+
+.statement-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem;
+  margin-block-start: 1rem;
+  max-width: 44rem;
+}
+
+.office-section .section-header-row {
+  flex-wrap: wrap;
+}
+
+.statement-card .inline-select,
+.office-section .inline-select {
+  flex-wrap: wrap;
+}
+
+.statement-card h2,
+.statement-card p {
+  margin: 0;
+}

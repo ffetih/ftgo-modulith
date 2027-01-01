@@ -38,6 +38,12 @@ class FtgoApplicationTests {
   }
 
   @Test
+  void answersInJsonAlsoWhenSomebodyPrefersXml() {
+    assertThat(mvc.get().uri("/restaurants").header("Accept", "application/xml, */*;q=0.1")).hasStatusOk()
+        .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON);
+  }
+
+  @Test
   void givesEveryModuleItsOwnSchema() {
     assertThat(jdbc.sql("select schema_name from information_schema.schemata").query(String.class).list())
         .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking", "reviews", "reports");

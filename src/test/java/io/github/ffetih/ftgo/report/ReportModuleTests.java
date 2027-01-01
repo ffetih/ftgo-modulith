@@ -1,10 +1,14 @@
 package io.github.ffetih.ftgo.report;
 
+import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import io.github.ffetih.ftgo.TestDatabase;
 import io.github.ffetih.ftgo.courier.DeliveryArrived;
 import io.github.ffetih.ftgo.order.OrderReceived;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
 import io.github.ffetih.ftgo.report.OpenOrder.WaitsFor;
+import io.github.ffetih.ftgo.restaurant.RestaurantDetails;
+import io.github.ffetih.ftgo.restaurant.Restaurants;
 import io.github.ffetih.ftgo.shared.Money;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -34,6 +39,7 @@ import static io.github.ffetih.ftgo.TestUsers.restaurant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.when;
 
 /** Starts only this module. The test says what the other modules would say. */
 @ApplicationModuleTest
@@ -44,6 +50,9 @@ class ReportModuleTests {
   private static final Instant START = Instant.parse("2027-01-01T18:00:00Z");
 
   private static final ZoneId UTC = ZoneId.of("UTC");
+
+  @MockitoBean
+  private Restaurants restaurants;
 
   @Autowired
   private MockMvcTester mvc;
@@ -196,6 +205,46 @@ class ReportModuleTests {
     }
     assertThat(mvc.get().uri("/reports/days?days=7&zone=Europe/Istanbul").with(admin("amy"))).hasStatusOk()
         .bodyJson().extractingPath("$.length()").isEqualTo(7);
+  }
+
+  @Test
+  void drawsTheStatementOfAMonth() throws Exception {
+    when(restaurants.isManager(7, "rita")).thenReturn(true);
+    when(restaurants.get(7)).thenReturn(new RestaurantDetails(7, "Ocakbaşı Şişçi", null, List.of()));
+    // in Istanbul this is already January
+    order(1, 7, "10.00", Instant.parse("2026-12-31T22:30:00Z"));
+    order(2, 7, "20.50", START);
+    order(3, 7, "40.00", START);
+    repository.happened(3, Moment.CANCELLED, START);
+    order(4, 8, "80.00", START);
+    for (var orderId = 1; orderId <= 4; orderId++) {
+      repository.happened(orderId, Moment.PAID, START);
+    }
+
+    var answer = mvc.get().uri("/reports/restaurants/7/statement?month=2027-01&zone=Europe/Istanbul")
+        .with(restaurant("rita")).exchange();
+
+    assertThat(answer).hasStatusOk().hasContentType("application/pdf")
+        .hasHeader("Content-Disposition", "attachment; filename=\"statement-7-2027-01.pdf\"");
+    var text = new PdfTextExtractor(new PdfReader(answer.getResponse().getContentAsByteArray())).getTextFromPage(1);
+    assertThat(text)
+        .contains("Ocakbaşı Şişçi", "January 2027", "Jan 1, 01:30", "#1", "Jan 1, 21:00", "#2", "$30.50")
+        .doesNotContain("$40.00", "$80.00");
+  }
+
+  @Test
+  void showsAStatementOnlyToItsRestaurantAndToTheOffice() {
+    when(restaurants.isManager(7, "rita")).thenReturn(true);
+    when(restaurants.get(7)).thenReturn(new RestaurantDetails(7, "Rita Pasta", null, List.of()));
+    var statement = "/reports/restaurants/7/statement?month=2027-01";
+
+    // also a month without an order has a statement
+    assertThat(mvc.get().uri(statement).with(restaurant("rita"))).hasStatusOk();
+    assertThat(mvc.get().uri(statement).with(admin("amy"))).hasStatusOk();
+    assertThat(mvc.get().uri(statement).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(mvc.get().uri(statement).with(consumer("rita"))).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(mvc.get().uri("/reports/restaurants/7/statement?month=soon").with(admin("amy")))
+        .hasStatus(HttpStatus.BAD_REQUEST);
   }
 
   private void order(long orderId, long restaurantId, String total, Instant at) {

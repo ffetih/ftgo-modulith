@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { RatingBadge, useRatings } from '../components/Reviews'
+import { lastMonths, MonthSelect, StatementLink } from '../components/Statement'
 import {
   EmptyView,
   ErrorView,
@@ -715,6 +716,8 @@ function ReportsSection() {
   const [restaurantsLoading, setRestaurantsLoading] = useState(true)
   const [restaurantsError, setRestaurantsError] = useState<string | null>(null)
 
+  const [month, setMonth] = useState(lastMonths()[0])
+
   const headingId = useId()
   const rangeId = useId()
 
@@ -789,7 +792,10 @@ function ReportsSection() {
       {!daysLoading && !daysError && days && <RevenueChart days={days} />}
 
       <div className="office-subsection">
-        <h3>Restaurants ({range} days)</h3>
+        <div className="section-header-row">
+          <h3>Restaurants ({range} days)</h3>
+          <MonthSelect month={month} onChange={setMonth} />
+        </div>
 
         {restaurantsLoading && <LoadingView label="Loading restaurant numbers…" />}
 
@@ -819,6 +825,7 @@ function ReportsSection() {
                     <th scope="col" className="num">Revenue</th>
                     <th scope="col" className="num">Cancelled</th>
                     <th scope="col" className="num">Avg time</th>
+                    <th scope="col">Statement</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -832,6 +839,9 @@ function ReportsSection() {
                       <td className="num">{formatMoney(row.numbers.revenue)}</td>
                       <td className="num">{row.numbers.cancelled}</td>
                       <td className="num">{formatMinutes(row.numbers.averageMinutes)}</td>
+                      <td>
+                        <StatementLink restaurantId={row.restaurantId} name={row.name} month={month} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>

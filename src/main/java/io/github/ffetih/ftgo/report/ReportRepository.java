@@ -97,6 +97,31 @@ class ReportRepository {
         .list();
   }
 
+  /** What a restaurant has earned between two times, the oldest order first. */
+  Statement statement(long restaurantId, Instant from, Instant to) {
+    var lines = jdbc.sql("""
+            select order_id, received_at, total from reports.orders
+            where restaurant_id = :restaurantId and received_at >= :from and received_at < :to
+              and paid_at is not null and cancelled_at is null
+            order by received_at, order_id""")
+        .param("restaurantId", restaurantId)
+        .param("from", utc(from))
+        .param("to", utc(to))
+        .query((row, number) ->
+            new Line(row.getLong("order_id"), instant(row, "received_at"), row.getBigDecimal("total")))
+        .list();
+    var cancelled = jdbc.sql("""
+            select count(*) from reports.orders
+            where restaurant_id = :restaurantId and received_at >= :from and received_at < :to
+              and cancelled_at is not null""")
+        .param("restaurantId", restaurantId)
+        .param("from", utc(from))
+        .param("to", utc(to))
+        .query(Long.class)
+        .single();
+    return new Statement(lines, cancelled);
+  }
+
   /** The oldest first. */
   List<OpenOrder> open(Instant now) {
     return jdbc.sql("""
@@ -175,6 +200,13 @@ class ReportRepository {
   }
 
   record RestaurantNumbers(long restaurantId, String name, Numbers numbers) {
+  }
+
+  /** Only orders that are paid and not cancelled, the same as in "revenue". */
+  record Statement(List<Line> lines, long cancelled) {
+  }
+
+  record Line(long orderId, Instant at, BigDecimal total) {
   }
 
   record RefusedRefund(long orderId, String restaurantName, BigDecimal total, Instant refusedAt) {

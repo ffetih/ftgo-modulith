@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { lastMonths } from './components/Statement'
 import { LoginLink, returnToPlace } from './login'
 import type { Tracking } from './types'
 
@@ -892,6 +893,29 @@ describe('FTGO web application', () => {
 
     expect(await screen.findByText('Somebody else has just changed this menu')).toBeInTheDocument()
     expect(screen.getByDisplayValue('Stew of the day')).toBeInTheDocument()
+  })
+
+  it('offers the statement of a month as a file', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/menu'
+    const address = { street1: '2 Main St', city: 'Boston', zip: '02110' }
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      return url === '/restaurants/mine' ? { body: [{ id: 3, name: 'Rita Pasta', address, menu: [] }] } : { body: [] }
+    })
+    render(<App />)
+    const month = await screen.findByLabelText<HTMLSelectElement>('Statement for')
+    const last = month.options[1].value
+
+    await user.selectOptions(month, last)
+
+    expect(last).toMatch(/^\d{4}-\d{2}$/)
+    expect(screen.getByRole('link', { name: /statement of Rita Pasta/ }))
+      .toHaveAttribute('href', expect.stringContaining(`/reports/restaurants/3/statement?month=${last}&zone=`))
+  })
+
+  it('knows the months also in January', () => {
+    expect(lastMonths(new Date(2027, 0, 31)).slice(0, 3)).toEqual(['2027-01', '2026-12', '2026-11'])
   })
 
   it('opens the same place again after the login', async () => {

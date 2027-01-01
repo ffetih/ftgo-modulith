@@ -46,7 +46,7 @@ The page is in `web/` (React). To work on it, keep the application running, and 
 | `courier` | who delivers, and when | `order` |
 | `tracking` | what the consumer sees while waiting | `order`, `payment`, `courier` |
 | `review` | how it was, after the food has arrived | `order`, `courier` |
-| `report` | what the office sees: numbers, open orders, problems | `order`, `payment`, `courier` |
+| `report` | what the office sees: numbers, open orders, problems, statements | `order`, `payment`, `courier`, `restaurant` |
 
 ```mermaid
 flowchart LR
@@ -62,6 +62,7 @@ flowchart LR
   report -. listens .-> order
   report -. listens .-> payment
   report -. listens .-> courier
+  report -. asks .-> restaurant
 ```
 
 There is never an arrow back, so `order` does not know that couriers exist. `review` and `report` came last, and they
@@ -115,6 +116,7 @@ the business.
 | `GET /reviews/ratings?restaurant=1&restaurant=2` | everybody | the averages |
 | `GET /reports/days?days=14&zone=Europe/Istanbul` | admin | orders, revenue and time to the door, for each day |
 | `GET /reports/restaurants?days=30` | admin | the same for each restaurant |
+| `GET /reports/restaurants/{id}/statement?month=2026-12` | admin, its restaurant | what it has earned in a month, as PDF |
 | `GET /reports/open-orders` | admin | for whom each order waits, and if it is late |
 | `GET /reports/problems` | admin | refused refunds, and events that no listener could handle |
 | `POST /reports/refused-refunds/{orderId}/done` | admin | somebody has taken care of it |
@@ -202,6 +204,14 @@ There are three providers:
 
 For the webhooks of the real Stripe, run `stripe listen --all-snapshot --forward-to localhost:8094/payments/webhooks/stripe`
 and start the application with the secret that it prints, as `STRIPE_WEBHOOK_SECRET`. It also works without webhooks.
+
+## Statements as PDF
+
+A restaurant can download what it has earned in a month. [JasperReports](https://github.com/Jaspersoft/jasperreports)
+draws it, and the design is in `src/main/resources/reports/statement.jrxml`. It can be opened with Jaspersoft Studio 7.
+
+Jasper usually compiles Java code for a report. Here every expression in the file is only a name, and the texts come
+ready from `StatementPdf`. So nothing has to be compiled, and the application needs no compiler.
 
 ## Live tracking
 

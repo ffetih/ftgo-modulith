@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { RatingBadge, useRatings } from '../components/Reviews'
 import { EmptyView, ErrorView, InlineAlert, LoadingView, OFFLINE_MESSAGE } from '../components/StateViews'
 import { formatAddress, formatMoney, formatTime } from '../format'
+import { StatementCard } from '../components/Statement'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Address, MenuItem, Order, RestaurantWithMenu, Tracking } from '../types'
 
@@ -866,7 +867,14 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
           {mode === 'kitchen' ? (
             <KitchenBoard restaurant={selectedRestaurant} />
           ) : (
-            <MenuManager key={selectedRestaurant.id} restaurant={selectedRestaurant} onSaved={() => loadMine({ silent: true })} />
+            <>
+              <MenuManager
+                key={selectedRestaurant.id}
+                restaurant={selectedRestaurant}
+                onSaved={() => loadMine({ silent: true })}
+              />
+              <StatementCard restaurantId={selectedRestaurant.id} name={selectedRestaurant.name} />
+            </>
           )}
         </>
       )}
