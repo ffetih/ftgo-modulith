@@ -202,6 +202,8 @@ export type ProblemDetail = {
 /** Where a restaurant gets its statements, null for no mails. */
 export type Contact = {
   email: string | null
+  /** Only then statements go there. */
+  confirmed: boolean
 }
 
 export type StatementMail = {

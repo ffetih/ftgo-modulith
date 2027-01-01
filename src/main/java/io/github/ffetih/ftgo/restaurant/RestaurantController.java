@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.restaurant;
 
+import io.github.ffetih.ftgo.restaurant.Contacts.Contact;
 import io.github.ffetih.ftgo.shared.Address;
 import io.github.ffetih.ftgo.shared.Money;
 import io.swagger.v3.oas.annotations.Operation;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -28,6 +30,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.security.Principal;
 import java.util.List;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/restaurants")
@@ -35,8 +38,11 @@ class RestaurantController {
 
   private final RestaurantRepository repository;
 
-  RestaurantController(RestaurantRepository repository) {
+  private final Contacts contacts;
+
+  RestaurantController(RestaurantRepository repository, Contacts contacts) {
     this.repository = repository;
+    this.contacts = contacts;
   }
 
   @Operation(summary = "Open a restaurant with its menu")
@@ -79,7 +85,7 @@ class RestaurantController {
   RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request, Principal user) {
     var restaurant = mine(id, user);
     restaurant.replaceMenu(toMenu(request.menu()));
-    save(restaurant, "Somebody else has just changed this menu");
+    orConflict(() -> repository.save(restaurant), "Somebody else has just changed this menu");
     return RestaurantResponse.of(restaurant.toDetails());
   }
 
@@ -88,17 +94,29 @@ class RestaurantController {
   @GetMapping("/{id}/contact")
   @PreAuthorize("hasRole('restaurant')")
   Contact getContact(@PathVariable("id") long id, Principal user) {
-    return new Contact(mine(id, user).getContactEmail());
+    return contacts.get(id, user.getName());
   }
 
-  @Operation(summary = "Change where the restaurant gets its statements, or null for no mails")
+  @Operation(summary = "Change where the restaurant gets its statements, or null for no mails. We send a code there")
   @PutMapping("/{id}/contact")
   @PreAuthorize("hasRole('restaurant')")
-  Contact changeContact(@PathVariable("id") long id, @Valid @RequestBody Contact request, Principal user) {
-    var restaurant = mine(id, user);
-    restaurant.setContactEmail(request.email() == null || request.email().isBlank() ? null : request.email());
-    save(restaurant, "Somebody else has just changed this restaurant");
-    return new Contact(restaurant.getContactEmail());
+  Contact changeContact(@PathVariable("id") long id, @Valid @RequestBody NewContact request, Principal user) {
+    var email = request.email() == null || request.email().isBlank() ? null : request.email();
+    return orConflict(() -> contacts.change(id, user.getName(), email),
+        "Somebody else has just changed this restaurant");
+  }
+
+  @Operation(summary = "The code from the mail. Only then we send statements to this address")
+  @PostMapping("/{id}/contact/confirmation")
+  @PreAuthorize("hasRole('restaurant')")
+  Contact confirmContact(@PathVariable("id") long id, @Valid @RequestBody Confirmation request, Principal user) {
+    var attempt = orConflict(() -> contacts.confirm(id, user.getName(), request.code()), "Try it again");
+    return switch (attempt) {
+      case CONFIRMED -> contacts.get(id, user.getName());
+      case WRONG -> throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "This is not the code");
+      case CLOSED ->
+          throw new ResponseStatusException(HttpStatus.CONFLICT, "This code is no longer good. Get a new one");
+    };
   }
 
   private Restaurant mine(long id, Principal user) {
@@ -107,9 +125,9 @@ class RestaurantController {
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 
-  private void save(Restaurant restaurant, String conflict) {
+  private static <T> T orConflict(Supplier<T> change, String conflict) {
     try {
-      repository.save(restaurant);
+      return change.get();
     } catch (OptimisticLockingFailureException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, conflict);
     }
@@ -128,7 +146,10 @@ class RestaurantController {
       @NotEmpty List<@NotNull @Valid Item> menu) {
   }
 
-  record Contact(@Email @Size(max = 320) String email) {
+  record NewContact(@Email @Size(max = 320) String email) {
+  }
+
+  record Confirmation(@NotNull @Pattern(regexp = "[0-9]{8}") String code) {
   }
 
   record NewMenu(@NotEmpty List<@NotNull @Valid Item> menu) {

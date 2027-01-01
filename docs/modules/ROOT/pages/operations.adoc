@@ -72,7 +72,7 @@ Under "Statements by mail" an admin sees each one:
 
 |On its way |the mail server does not answer, we try again
 |Wrong address |the restaurant has to change it, then "Try again"
-|No address |the restaurant has not given one
+|No address |the restaurant has not given one, or not confirmed it
 |===
 
 == Run more than one
@@ -89,7 +89,3 @@ A session in the database is a saved Java object. A new version of Spring Securi
 ----
 delete from sessions.spring_session;
 ----
-
-== What it cannot do yet
-
-*Confirm a mail address.* See xref:architecture/statements.adoc[Statements and mails].

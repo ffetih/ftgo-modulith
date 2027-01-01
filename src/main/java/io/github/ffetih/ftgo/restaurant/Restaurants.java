@@ -2,8 +2,10 @@ package io.github.ffetih.ftgo.restaurant;
 
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** What the other modules may ask about restaurants. */
@@ -25,9 +27,14 @@ public class Restaurants {
         .toDetails();
   }
 
-  /** The mail address, if we know one. It is not in the details, because those are for everybody. */
+  /** The mail address, if it is confirmed. It is not in the details, because those are for everybody. */
   public Optional<String> contactOf(long restaurantId) {
-    return repository.findById(restaurantId).map(Restaurant::getContactEmail);
+    return repository.findById(restaurantId).filter(Restaurant::isContactConfirmed).map(Restaurant::getContactEmail);
+  }
+
+  /** The code that has to go to a new address, if it still waits for it. */
+  public Optional<ContactCode> contactCode(long restaurantId, UUID codeId) {
+    return repository.findById(restaurantId).map(restaurant -> restaurant.openCode(codeId, Instant.now()));
   }
 
   /** The restaurants that this user runs. */

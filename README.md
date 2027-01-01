@@ -31,7 +31,8 @@ Open http://localhost:8094 in two windows, one of them private, and log in with 
 3. **rita** accepts it and cooks, and the page of alice changes by itself.
 4. **carl** starts to work and brings the food.
 5. **alice** says how it was, and everybody sees it at the restaurant.
-6. **rita** writes her mail address under "Menu" and sends herself the statement. It arrives at http://localhost:8096.
+6. **rita** writes her mail address under "Menu". The code for it arrives at http://localhost:8096, and then also her
+   statement.
 7. **amy** sees all of it in the office.
 
 With the real login, the real Stripe or your own database:

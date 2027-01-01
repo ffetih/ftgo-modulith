@@ -37,7 +37,8 @@ A mistake comes back as `application/problem+json`: `400` for a wrong question, 
 |`+GET /restaurants/{id}+` |everybody |one restaurant with its menu
 |`+PUT /restaurants/{id}/menu+` |its owner |a new menu in place of the old one
 |`+GET /restaurants/{id}/contact+` |its owner |where the statements go, nobody else sees it
-|`+PUT /restaurants/{id}/contact+` |its owner |change it, or `null` for no mails
+|`+PUT /restaurants/{id}/contact+` |its owner |change it, or `null` for no mails. A code goes there, and again with the same address
+|`+POST /restaurants/{id}/contact/confirmation+` |its owner |the code from the mail
 |===
 
 == Orders

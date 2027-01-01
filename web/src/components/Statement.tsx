@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { api, browserTimeZone } from '../api'
+import type { Contact } from '../types'
 import { InlineAlert } from './StateViews'
 
 /** This month and the eleven before it, as the server wants them: 2026-12. */
@@ -49,7 +50,8 @@ export function StatementLink({ restaurantId, name, month }: { restaurantId: num
 /** For the restaurant itself: get the file, or say where it should go every month. */
 export function StatementCard({ restaurantId, name }: { restaurantId: number; name: string }) {
   const [month, setMonth] = useState(lastMonths()[0])
-  const [saved, setSaved] = useState<string | null>(null)
+  const [saved, setSaved] = useState<Contact>({ email: null, confirmed: false })
+  const [code, setCode] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(true)
   const [notice, setNotice] = useState<{ kind: 'info' | 'error'; message: string } | null>(null)
@@ -60,7 +62,7 @@ export function StatementCard({ restaurantId, name }: { restaurantId: number; na
     api
       .getContact(restaurantId, controller.signal)
       .then((contact) => {
-        setSaved(contact.email)
+        setSaved(contact)
         setEmail(contact.email ?? '')
       })
       .catch((err) => {
@@ -88,16 +90,29 @@ export function StatementCard({ restaurantId, name }: { restaurantId: number; na
     event.preventDefault()
     void run(async () => {
       const contact = await api.changeContact(restaurantId, email.trim() || null)
-      setSaved(contact.email)
-      return contact.email ? `We send the statement of each month to ${contact.email}.` : 'We send no more mails.'
+      setSaved(contact)
+      setCode('')
+      if (!contact.email) return 'We send no more mails.'
+      return contact.confirmed ? `${contact.email} is already confirmed.` : `We have sent a code to ${contact.email}.`
+    })
+  }
+
+  const confirm = (event: FormEvent) => {
+    event.preventDefault()
+    void run(async () => {
+      const contact = await api.confirmContact(restaurantId, code.replace(/\s/g, ''))
+      setSaved(contact)
+      return `We send the statement of each month to ${contact.email}.`
     })
   }
 
   const send = () =>
     void run(async () => {
       await api.sendStatement(restaurantId, month)
-      return `The statement for ${nameOf(month)} is on its way to ${saved}.`
+      return `The statement for ${nameOf(month)} is on its way to ${saved.email}.`
     })
+
+  const same = email.trim() === (saved.email ?? '')
 
   return (
     <section className="card statement-card" aria-label="Monthly statement">
@@ -108,7 +123,7 @@ export function StatementCard({ restaurantId, name }: { restaurantId: number; na
       <div className="toolbar-controls">
         <MonthSelect month={month} onChange={setMonth} />
         <StatementLink restaurantId={restaurantId} name={name} month={month} />
-        {saved && (
+        {saved.confirmed && (
           <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={send}>
             Send by mail
           </button>
@@ -126,10 +141,30 @@ export function StatementCard({ restaurantId, name }: { restaurantId: number; na
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <button type="submit" className="btn btn-secondary" disabled={busy || email.trim() === (saved ?? '')}>
-          Save
+        <button type="submit" className="btn btn-secondary" disabled={busy || (same && (saved.confirmed || !saved.email))}>
+          {same && saved.email && !saved.confirmed ? 'Send a new code' : 'Save'}
         </button>
       </form>
+      {same && saved.email && !saved.confirmed && (
+        <form className="statement-mail" onSubmit={confirm}>
+          <div className="field">
+            <label htmlFor={`${id}-code`}>The code from the mail</label>
+            <input
+              id={`${id}-code`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={12}
+              placeholder="8 digits"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={busy || !/^\d{8}$/.test(code.replace(/\s/g, ''))}>
+            Confirm
+          </button>
+        </form>
+      )}
       {notice && <InlineAlert kind={notice.kind} message={notice.message} onDismiss={() => setNotice(null)} />}
     </section>
   )

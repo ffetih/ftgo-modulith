@@ -10,12 +10,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.modulith.test.AssertablePublishedEvents;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.List;
+import java.util.Optional;
 
 import static io.github.ffetih.ftgo.TestUsers.consumer;
 import static io.github.ffetih.ftgo.TestUsers.restaurant;
@@ -44,6 +47,9 @@ class RestaurantModuleTests {
 
   @Autowired
   private RestaurantRepository repository;
+
+  @Autowired
+  private JdbcClient jdbc;
 
   @Test
   void createsARestaurantAndReadsItBack() {
@@ -128,23 +134,86 @@ class RestaurantModuleTests {
   @Test
   void keepsTheMailAddressForItself() {
     long id = saveRestaurant();
-    assertThat(restaurants.contactOf(id)).isEmpty();
 
     assertThat(changeContact(id, OWNER, "\"rita@example.com\"")).hasStatusOk();
 
-    assertThat(restaurants.contactOf(id)).contains("rita@example.com");
     assertThat(mvc.get().uri("/restaurants/{id}/contact", id).with(OWNER)).hasStatusOk().bodyJson()
         .isStrictlyEqualTo("""
-            {"email": "rita@example.com"}""");
+            {"email": "rita@example.com", "confirmed": false}""");
     assertThat(mvc.get().uri("/restaurants/{id}", id)).hasStatusOk().bodyText().doesNotContain("rita@example.com");
     assertThat(mvc.get().uri("/restaurants/{id}/contact", id).with(restaurant("rival")))
         .hasStatus(HttpStatus.NOT_FOUND);
     assertThat(changeContact(id, restaurant("rival"), "\"rival@example.com\"")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(confirm(id, restaurant("rival"), codeOf(id))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(changeContact(id, OWNER, "\"not an address\"")).hasStatus(HttpStatus.BAD_REQUEST);
+  }
+
+  @Test
+  void usesAnAddressOnlyAfterTheCode(AssertablePublishedEvents events) {
+    long id = saveRestaurant();
+    changeContact(id, OWNER, "\"rita@example.com\"");
+    assertThat(restaurants.contactOf(id)).isEmpty();
+    var code = codeOf(id);
+    events.assertThat()
+        .contains(ContactConfirmationNeeded.class)
+        .matching(event -> restaurants.contactCode(event.restaurantId(), event.codeId())
+            .equals(Optional.of(new ContactCode("rita@example.com", code))));
+
+    assertThat(confirm(id, OWNER, code)).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+        {"email": "rita@example.com", "confirmed": true}""");
+
+    assertThat(restaurants.contactOf(id)).contains("rita@example.com");
+    // a second click, and the same address again, change nothing
+    assertThat(confirm(id, OWNER, code)).hasStatusOk();
+    assertThat(changeContact(id, OWNER, "\"rita@example.com\"")).hasStatusOk();
+    assertThat(restaurants.contactOf(id)).contains("rita@example.com");
 
     assertThat(changeContact(id, OWNER, "null")).hasStatusOk();
     assertThat(restaurants.contactOf(id)).isEmpty();
     assertThat(restaurants.get(id).menu()).hasSize(2);
+  }
+
+  @Test
+  void letsNobodyGuessTheCode() {
+    long id = saveRestaurant();
+    changeContact(id, OWNER, "\"rita@example.com\"");
+    var code = codeOf(id);
+    var wrong = code.equals("00000000") ? "11111111" : "00000000";
+
+    for (int i = 0; i < 5; i++) {
+      assertThat(confirm(id, OWNER, wrong)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+
+    assertThat(confirm(id, OWNER, code)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(restaurants.contactOf(id)).isEmpty();
+  }
+
+  @Test
+  void takesNoOldCode() {
+    long id = saveRestaurant();
+    changeContact(id, OWNER, "\"rita@example.com\"");
+    var old = codeOf(id);
+    waited(id, "61 minutes");
+    assertThat(confirm(id, OWNER, old)).hasStatus(HttpStatus.CONFLICT);
+
+    // the same address again means: a new code
+    assertThat(changeContact(id, OWNER, "\"rita@example.com\"")).hasStatusOk();
+
+    assertThat(confirm(id, OWNER, codeOf(id))).hasStatusOk();
+  }
+
+  @Test
+  void sendsNotMoreThanOneCodeInAMinute() {
+    long id = saveRestaurant();
+    changeContact(id, OWNER, "\"rita@example.com\"");
+
+    assertThat(changeContact(id, OWNER, "\"other@example.com\"")).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+    // to take the address away does not help
+    assertThat(changeContact(id, OWNER, "null")).hasStatusOk();
+    assertThat(changeContact(id, OWNER, "\"other@example.com\"")).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+
+    waited(id, "61 seconds");
+    assertThat(changeContact(id, OWNER, "\"other@example.com\"")).hasStatusOk();
   }
 
   @Test
@@ -202,6 +271,24 @@ class RestaurantModuleTests {
   private MvcTestResult changeContact(long id, RequestPostProcessor user, String email) {
     return mvc.put().uri("/restaurants/{id}/contact", id).with(user).contentType(MediaType.APPLICATION_JSON)
         .content("{\"email\": %s}".formatted(email)).exchange();
+  }
+
+  private MvcTestResult confirm(long id, RequestPostProcessor user, String code) {
+    return mvc.post().uri("/restaurants/{id}/contact/confirmation", id).with(user)
+        .contentType(MediaType.APPLICATION_JSON).content("{\"code\": \"%s\"}".formatted(code)).exchange();
+  }
+
+  private String codeOf(long id) {
+    return jdbc.sql("select contact_code from restaurants.restaurants where id = :id").param("id", id)
+        .query(String.class).single();
+  }
+
+  private void waited(long id, String time) {
+    jdbc.sql("""
+            update restaurants.restaurants
+            set contact_code_at = contact_code_at - cast(:time as interval)
+            where id = :id""")
+        .param("time", time).param("id", id).update();
   }
 
   private long saveRestaurant() {

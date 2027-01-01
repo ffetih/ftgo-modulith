@@ -239,6 +239,10 @@ export const api = {
     return request<Contact>(`/restaurants/${id}/contact`, { method: 'PUT', body: { email } })
   },
 
+  confirmContact(id: number, code: string): Promise<Contact> {
+    return request<Contact>(`/restaurants/${id}/contact/confirmation`, { method: 'POST', body: { code } })
+  },
+
   /** For the restaurant, and for the office. */
   sendStatement(id: number, month: string, zone = browserTimeZone()): Promise<void> {
     return request<void>(

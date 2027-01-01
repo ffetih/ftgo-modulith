@@ -14,7 +14,7 @@ Jasper usually compiles Java code for a report. Here every expression in the fil
 
 == By mail
 
-A restaurant that has told us its mail address gets the statement after the end of each month.
+A restaurant with a confirmed mail address gets the statement after the end of each month.
 
 [.mermaid]
 ....
@@ -35,4 +35,11 @@ flowchart LR
 
 An admin and the restaurant itself can send a statement again at any time.
 
-WARNING: We do not check if the address belongs to the restaurant. Before real people use this, it needs a mail with a link to confirm it.
+== Is it really your address?
+
+A typing mistake would send the numbers of a restaurant to a stranger. So we send a code to a new address, and it counts only after the restaurant has written this code on our page.
+
+* A code is good for one hour and for five attempts. After that it needs a new one.
+* We send one code in a minute, or a restaurant could fill the mailbox of somebody else.
+* It is a code and not a link. Some mail programs open every link by themselves, and would confirm the address without a person.
+* The mail does not say which restaurant it is. Anybody can choose the name of a restaurant, and we would send this text to strangers.

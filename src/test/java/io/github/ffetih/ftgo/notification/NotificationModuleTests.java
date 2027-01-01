@@ -5,6 +5,8 @@ import io.github.ffetih.ftgo.TestMailbox;
 import io.github.ffetih.ftgo.notification.StatementMail.State;
 import io.github.ffetih.ftgo.report.StatementReady;
 import io.github.ffetih.ftgo.report.Statements;
+import io.github.ffetih.ftgo.restaurant.ContactCode;
+import io.github.ffetih.ftgo.restaurant.ContactConfirmationNeeded;
 import io.github.ffetih.ftgo.restaurant.RestaurantDetails;
 import io.github.ffetih.ftgo.restaurant.Restaurants;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,8 @@ import static io.github.ffetih.ftgo.TestUsers.admin;
 import static io.github.ffetih.ftgo.TestUsers.restaurant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
 /** Starts only this module, and sends to a real mail server. */
@@ -153,6 +157,29 @@ class NotificationModuleTests {
 
     await().untilAsserted(() -> assertThat(repository.newest()).hasSize(1));
     assertThat(repository.get(id).state()).isEqualTo(State.NO_ADDRESS);
+    await().untilAsserted(() -> assertThat(openEvents()).isZero());
+    assertThat(mailbox("GET", "/messages", "").at("/total").asInt()).isZero();
+  }
+
+  @Test
+  void sendsTheCodeForANewAddress() throws Exception {
+    var codeId = UUID.randomUUID();
+    when(restaurants.contactCode(7, codeId)).thenReturn(Optional.of(new ContactCode("new@example.com", "00420042")));
+
+    publish(new ContactConfirmationNeeded(codeId, 7));
+
+    await().untilAsserted(() -> assertThat(openEvents()).isZero());
+    var mail = mailbox("GET", "/message/latest", "");
+    assertThat(mail.at("/To/0/Address").asString()).isEqualTo("new@example.com");
+    assertThat(mail.at("/Text").asString()).contains("00420042");
+  }
+
+  @Test
+  void sendsNoCodeThatNobodyNeedsAnyMore() throws Exception {
+    when(restaurants.contactCode(anyLong(), any())).thenReturn(Optional.empty());
+
+    publish(new ContactConfirmationNeeded(UUID.randomUUID(), 7));
+
     await().untilAsserted(() -> assertThat(openEvents()).isZero());
     assertThat(mailbox("GET", "/messages", "").at("/total").asInt()).isZero();
   }

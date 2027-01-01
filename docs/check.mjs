@@ -27,13 +27,17 @@ compare('modules', modules, new Set(
 ))
 
 // events, and who listens
+const from = (event) => [...java.keys()].find((file) => file.endsWith(`/${event}.java`)).split('/')[0]
 const listeners = new Map()
 for (const [file, text] of java) {
   for (const [, event] of text.matchAll(/@ApplicationModuleListener\s+void on\((\w+) /g)) {
     listeners.set(event, [...(listeners.get(event) ?? []), file.split('/')[0]])
   }
+  // who talks to the world outside has no transaction. An event for the same module is not for this table.
+  for (const [, event] of text.matchAll(/@Async\s+@TransactionalEventListener\s+void on\((\w+) /g)) {
+    if (from(event) !== file.split('/')[0]) listeners.set(event, [...(listeners.get(event) ?? []), file.split('/')[0]])
+  }
 }
-const from = (event) => [...java.keys()].find((file) => file.endsWith(`/${event}.java`)).split('/')[0]
 compare('events', new Set([...listeners].map(([event, who]) => `${event} from ${from(event)} to ${who.sort().join(', ')}`)),
   new Set([...page('architecture/events').matchAll(/^\|`(\w+)` \|`(\w+)` \|(.*)$/gm)]
     .map(([, event, module, who]) => `${event} from ${module} to ${words(who)}`)))

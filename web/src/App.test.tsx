@@ -914,7 +914,7 @@ describe('FTGO web application', () => {
       .toHaveAttribute('href', expect.stringContaining(`/reports/restaurants/3/statement?month=${last}&zone=`))
   })
 
-  it('sends the statement to the address that the restaurant has saved', async () => {
+  it('sends the statement to an address after the code from there', async () => {
     const user = userEvent.setup()
     document.cookie = 'FTGO_CSRF=mail-csrf'
     window.location.hash = '#/menu'
@@ -922,7 +922,10 @@ describe('FTGO web application', () => {
     const { calls } = installFakeFetch(({ url, method, body }) => {
       if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
       if (url === '/restaurants/mine') return { body: [{ id: 3, name: 'Rita Pasta', address, menu: [] }] }
-      if (url === '/restaurants/3/contact') return { body: method === 'PUT' ? body : { email: null } }
+      if (url === '/restaurants/3/contact') {
+        return { body: { email: method === 'PUT' ? (body as { email: string }).email : null, confirmed: false } }
+      }
+      if (url === '/restaurants/3/contact/confirmation') return { body: { email: 'rita@example.com', confirmed: true } }
       return method === 'POST' ? { status: 202 } : { body: [] }
     })
     render(<App />)
@@ -931,11 +934,15 @@ describe('FTGO web application', () => {
 
     await user.type(field, 'rita@example.com')
     await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.type(await screen.findByLabelText('The code from the mail'), '0042 0042')
+    expect(screen.queryByRole('button', { name: 'Send by mail' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
     await user.click(await screen.findByRole('button', { name: 'Send by mail' }))
 
     expect(await screen.findByText(/is on its way to rita@example.com/)).toBeInTheDocument()
     expect(calls.find((call) => call.method === 'PUT')!.body).toEqual({ email: 'rita@example.com' })
-    const sent = calls.find((call) => call.method === 'POST')!
+    const [confirmed, sent] = calls.filter((call) => call.method === 'POST')
+    expect(confirmed.body).toEqual({ code: '00420042' })
     expect(sent.url).toMatch(/^\/reports\/restaurants\/3\/statement\/mail\?month=\d{4}-\d{2}&zone=/)
     expect(sent.headers['X-XSRF-TOKEN']).toBe('mail-csrf')
   })

@@ -62,4 +62,5 @@ A slow server then never keeps a connection of the database busy.
 |`DeliveryPickedUp` |`courier` |`tracking`, `report`
 |`DeliveryArrived` |`courier` |`tracking`, `review`, `report`
 |`StatementReady` |`report` |`notification`
+|`ContactConfirmationNeeded` |`restaurant` |`notification`
 |===
