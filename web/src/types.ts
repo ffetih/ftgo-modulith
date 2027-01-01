@@ -1,4 +1,4 @@
-export type Role = 'consumer' | 'restaurant' | 'courier'
+export type Role = 'consumer' | 'restaurant' | 'courier' | 'admin'
 
 export type Me = {
   name: string
@@ -133,6 +133,59 @@ export type Rating = {
   restaurantId: number
   average: number
   count: number
+}
+
+export type ReportNumbers = {
+  orders: number
+  delivered: number
+  cancelled: number
+  declined: number
+  revenue: number
+  averageMinutes: number | null
+}
+
+export type DayReport = {
+  day: string
+  numbers: ReportNumbers
+}
+
+export type RestaurantReport = {
+  restaurantId: number
+  name: string
+  numbers: ReportNumbers
+}
+
+export type WaitsFor = 'PAYMENT' | 'RESTAURANT' | 'KITCHEN' | 'COURIER' | 'DELIVERY'
+
+export type OpenOrder = {
+  orderId: number
+  restaurantName: string
+  total: number
+  receivedAt: string
+  waitsFor: WaitsFor
+  since: string
+  readyBy: string | null
+  courierFound: boolean
+  late: boolean
+}
+
+export type RefusedRefund = {
+  orderId: number
+  restaurantName: string
+  total: number
+  refusedAt: string
+}
+
+export type StuckEvent = {
+  event: string
+  listener: string
+  since: string
+  attempts: number
+}
+
+export type ProblemsReport = {
+  refusedRefunds: RefusedRefund[]
+  stuckEvents: StuckEvent[]
 }
 
 export type CardToken =

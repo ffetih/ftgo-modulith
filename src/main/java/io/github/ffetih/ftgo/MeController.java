@@ -15,7 +15,7 @@ import java.util.Objects;
 @RestController
 class MeController {
 
-  private static final List<String> ROLES = List.of("consumer", "restaurant", "courier");
+  private static final List<String> ROLES = List.of("consumer", "restaurant", "courier", "admin");
 
   /** The principal is a token or the user of a session. Both have the same claims. */
   @Operation(summary = "Who has logged in, and with which roles")

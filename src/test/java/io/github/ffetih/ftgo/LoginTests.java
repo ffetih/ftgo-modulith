@@ -82,6 +82,8 @@ class LoginTests {
     assertThat(mvc.get().uri("/me").header("Authorization", "Bearer " + ISSUER.token("courier", "can")))
         .hasStatusOk().bodyJson().isStrictlyEqualTo("""
             {"name": "can", "roles": ["courier"]}""");
+    assertThat(mvc.get().uri("/me").header("Authorization", "Bearer " + ISSUER.token("admin", "amy")))
+        .hasStatusOk().bodyJson().extractingPath("$.roles").asArray().containsExactly("admin");
     assertThat(mvc.get().uri("/me")).hasStatus(HttpStatus.UNAUTHORIZED);
   }
 

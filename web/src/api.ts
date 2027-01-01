@@ -3,14 +3,18 @@ import type {
   CardToken,
   Consumer,
   Courier,
+  DayReport,
   Delivery,
   Me,
   MenuItem,
+  OpenOrder,
   Order,
   Payment,
   ProblemDetail,
+  ProblemsReport,
   Rating,
   Restaurant,
+  RestaurantReport,
   RestaurantWithMenu,
   Review,
   Tracking,
@@ -268,4 +272,42 @@ export const api = {
   markDeliveryDelivered(orderId: number): Promise<void> {
     return request<void>(`/deliveries/${orderId}/delivered`, { method: 'POST' })
   },
+
+  // Admin
+  getReportDays(days: number, zone = browserTimeZone(), signal?: AbortSignal): Promise<DayReport[]> {
+    return request<DayReport[]>(`/reports/days?days=${days}&zone=${encodeURIComponent(zone)}`, {
+      signal,
+    })
+  },
+
+  getReportRestaurants(
+    days: number,
+    zone = browserTimeZone(),
+    signal?: AbortSignal,
+  ): Promise<RestaurantReport[]> {
+    return request<RestaurantReport[]>(
+      `/reports/restaurants?days=${days}&zone=${encodeURIComponent(zone)}`,
+      { signal },
+    )
+  },
+
+  getOpenOrders(signal?: AbortSignal): Promise<OpenOrder[]> {
+    return request<OpenOrder[]>('/reports/open-orders', { signal })
+  },
+
+  getProblems(signal?: AbortSignal): Promise<ProblemsReport> {
+    return request<ProblemsReport>('/reports/problems', { signal })
+  },
+
+  markRefundDone(orderId: number): Promise<void> {
+    return request<void>(`/reports/refused-refunds/${orderId}/done`, { method: 'POST' })
+  },
+}
+
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
 }

@@ -74,7 +74,7 @@ class FakeEventSource {
 }
 
 function jsonResponse({ status = 200, body }: MockResponse): Response {
-  const payload = body === undefined ? '' : JSON.stringify(body)
+  const payload = status === 204 || body === undefined ? null : JSON.stringify(body)
   return new Response(payload, {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -1043,5 +1043,376 @@ describe('FTGO web application', () => {
     const postConsumer = calls.find((c) => c.url === '/consumers' && c.method === 'POST')
     expect(postConsumer?.headers['X-XSRF-TOKEN']).toBe('new-consumer-csrf')
     expect(postConsumer?.body).toEqual({ firstName: 'Alice', lastName: 'Ng' })
+  })
+
+  it('starts an admin at Office with all four parts, and hides Office from a consumer', async () => {
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') {
+        return {
+          body: {
+            refusedRefunds: [
+              {
+                orderId: 7,
+                restaurantName: 'Rita Pasta',
+                total: 12,
+                refusedAt: '2027-01-01T18:00:00Z',
+              },
+            ],
+            stuckEvents: [
+              {
+                event: 'OrderReady',
+                listener: 'TrackingListener',
+                since: '2027-01-01T18:00:00Z',
+                attempts: 3,
+              },
+            ],
+          },
+        }
+      }
+      if (url.startsWith('/reports/days?days=2&')) {
+        return {
+          body: [
+            {
+              day: '2027-01-01',
+              numbers: {
+                orders: 12,
+                delivered: 9,
+                cancelled: 1,
+                declined: 1,
+                revenue: 214.5,
+                averageMinutes: 34,
+              },
+            },
+            {
+              day: '2026-12-31',
+              numbers: {
+                orders: 9,
+                delivered: 8,
+                cancelled: 1,
+                declined: 0,
+                revenue: 180,
+                averageMinutes: 30,
+              },
+            },
+          ],
+        }
+      }
+      if (url.startsWith('/reports/days?days=30&')) {
+        return {
+          body: [
+            {
+              day: '2027-01-01',
+              numbers: {
+                orders: 12,
+                delivered: 9,
+                cancelled: 1,
+                declined: 1,
+                revenue: 214.5,
+                averageMinutes: 34,
+              },
+            },
+            {
+              day: '2026-12-31',
+              numbers: {
+                orders: 9,
+                delivered: 8,
+                cancelled: 1,
+                declined: 0,
+                revenue: 180,
+                averageMinutes: 30,
+              },
+            },
+          ],
+        }
+      }
+      if (url.startsWith('/reports/restaurants?days=30&')) {
+        return {
+          body: [
+            {
+              restaurantId: 3,
+              name: 'Rita Pasta',
+              numbers: {
+                orders: 12,
+                delivered: 9,
+                cancelled: 1,
+                declined: 1,
+                revenue: 214.5,
+                averageMinutes: 34,
+              },
+            },
+          ],
+        }
+      }
+      if (url === '/reviews/ratings?restaurant=3') {
+        return { body: [{ restaurantId: 3, average: 4.8, count: 5 }] }
+      }
+      if (url === '/reports/open-orders') {
+        return {
+          body: [
+            {
+              orderId: 41,
+              restaurantName: 'Rita Pasta',
+              total: 21.5,
+              receivedAt: '2027-01-01T18:00:00Z',
+              waitsFor: 'KITCHEN',
+              since: '2027-01-01T18:05:00Z',
+              readyBy: '2027-01-01T18:40:00Z',
+              courierFound: true,
+              late: false,
+            },
+          ],
+        }
+      }
+      return { status: 404 }
+    })
+
+    const adminRender = render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Office' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Office' })).toHaveAttribute('href', '#/office')
+    expect(await screen.findByRole('heading', { name: 'Problems' })).toBeInTheDocument()
+    expect(
+      screen.getByText('The bank did not give the money back for order #7.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'TrackingListener could not handle OrderReady, 3 attempts. We try again by ourselves.',
+      ),
+    ).toBeInTheDocument()
+
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(await screen.findByText('3 more than yesterday')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Open orders' })).toBeInTheDocument()
+    expect(await screen.findByText(/Order #41 · Rita Pasta/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument()
+    expect(await screen.findByText('4.8')).toBeInTheDocument()
+    adminRender.unmount()
+
+    // Consumer does not see Office link and #/office falls back to Restaurants
+    window.location.hash = '#/office'
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 50 } }
+      }
+      if (url === '/restaurants') return { body: [] }
+      return { status: 404 }
+    })
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Restaurants' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Office' })).not.toBeInTheDocument()
+  })
+
+  it('lets a user with restaurant and admin roles open both Kitchen and Office', async () => {
+    const user = userEvent.setup()
+
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant', 'admin'] } }
+      if (url === '/restaurants/mine') {
+        return {
+          body: [
+            {
+              id: 5,
+              name: 'Rita Pasta',
+              address: { street1: '2 Main St', city: 'Boston', zip: '02110' },
+              menu: [{ id: 'p1', name: 'Penne', price: 14 }],
+            },
+          ],
+        }
+      }
+      if (url === '/orders?restaurantId=5') return { body: [] }
+      if (url === '/reports/problems') return { body: { refusedRefunds: [], stuckEvents: [] } }
+      if (url.startsWith('/reports/days?')) return { body: [] }
+      if (url.startsWith('/reports/restaurants?')) return { body: [] }
+      if (url === '/reports/open-orders') return { body: [] }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kitchen' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Kitchen' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Office' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Office' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Office' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Kitchen' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kitchen' })).toBeInTheDocument()
+  })
+
+  it('asks before marking a refused refund done, sends POST with CSRF, and removes the order', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=office-csrf-77'
+    let done = false
+
+    const { calls } = installFakeFetch(({ url, method }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') {
+        return {
+          body: {
+            refusedRefunds: done
+              ? []
+              : [
+                  {
+                    orderId: 7,
+                    restaurantName: 'Rita Pasta',
+                    total: 12,
+                    refusedAt: '2027-01-01T18:00:00Z',
+                  },
+                ],
+            stuckEvents: [],
+          },
+        }
+      }
+      if (url === '/reports/refused-refunds/7/done' && method === 'POST') {
+        done = true
+        return { status: 204 }
+      }
+      if (url.startsWith('/reports/days?')) return { body: [] }
+      if (url.startsWith('/reports/restaurants?')) return { body: [] }
+      if (url === '/reports/open-orders') return { body: [] }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    const takeCareBtn = await screen.findByRole('button', { name: 'I have taken care of it' })
+    await user.click(takeCareBtn)
+
+    // Dialog asks first; POST must not be sent yet
+    expect(screen.getByText(/This does not send money/i)).toBeInTheDocument()
+    expect(calls.some((c) => c.url === '/reports/refused-refunds/7/done')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('The bank did not give the money back for order #7.'),
+      ).not.toBeInTheDocument()
+    })
+
+    const postCall = calls.find(
+      (c) => c.url === '/reports/refused-refunds/7/done' && c.method === 'POST',
+    )
+    expect(postCall).toBeDefined()
+    expect(postCall?.headers['X-XSRF-TOKEN']).toBe('office-csrf-77')
+  })
+
+  it('isolates a 500 error to only that Office section and recovers with Try again', async () => {
+    const user = userEvent.setup()
+    let openOrdersAttempts = 0
+
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') return { body: { refusedRefunds: [], stuckEvents: [] } }
+      if (url.startsWith('/reports/days?days=2&')) {
+        return {
+          body: [
+            {
+              day: '2027-01-01',
+              numbers: {
+                orders: 5,
+                delivered: 4,
+                cancelled: 0,
+                declined: 0,
+                revenue: 75,
+                averageMinutes: 25,
+              },
+            },
+          ],
+        }
+      }
+      if (url.startsWith('/reports/days?days=30&')) return { body: [] }
+      if (url.startsWith('/reports/restaurants?')) return { body: [] }
+      if (url === '/reports/open-orders') {
+        openOrdersAttempts += 1
+        if (openOrdersAttempts === 1) {
+          return { status: 500, body: { detail: 'Database busy' } }
+        }
+        return {
+          body: [
+            {
+              orderId: 88,
+              restaurantName: 'Warm Hearth',
+              total: 18,
+              receivedAt: '2027-01-01T18:00:00Z',
+              waitsFor: 'KITCHEN',
+              since: '2027-01-01T18:05:00Z',
+              readyBy: '2027-01-01T18:35:00Z',
+              courierFound: false,
+              late: false,
+            },
+          ],
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    // Today still loads cleanly
+    expect(await screen.findByText('$75.00')).toBeInTheDocument()
+
+    // Open orders shows its own error and Try again
+    const openSection = screen.getByRole('region', { name: 'Open orders' })
+    expect(await within(openSection).findByRole('alert')).toHaveTextContent('Database busy')
+
+    await user.click(within(openSection).getByRole('button', { name: 'Try again' }))
+    expect(await within(openSection).findByText(/Order #88 · Warm Hearth/)).toBeInTheDocument()
+  })
+
+  it('lists late open orders before older on-time orders and supports the late-only filter', async () => {
+    const user = userEvent.setup()
+
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') return { body: { refusedRefunds: [], stuckEvents: [] } }
+      if (url.startsWith('/reports/days?')) return { body: [] }
+      if (url.startsWith('/reports/restaurants?')) return { body: [] }
+      if (url === '/reports/open-orders') {
+        return {
+          body: [
+            {
+              orderId: 40,
+              restaurantName: 'Early Bird',
+              total: 15,
+              receivedAt: '2027-01-01T17:00:00Z',
+              waitsFor: 'DELIVERY',
+              since: '2027-01-01T17:20:00Z',
+              readyBy: '2027-01-01T17:30:00Z',
+              courierFound: true,
+              late: false,
+            },
+            {
+              orderId: 41,
+              restaurantName: 'Rita Pasta',
+              total: 21.5,
+              receivedAt: '2027-01-01T17:10:00Z',
+              waitsFor: 'KITCHEN',
+              since: '2027-01-01T17:15:00Z',
+              readyBy: '2027-01-01T17:40:00Z',
+              courierFound: true,
+              late: true,
+            },
+          ],
+        }
+      }
+      return { status: 404 }
+    })
+
+    render(<App />)
+
+    const openSection = await screen.findByRole('region', { name: 'Open orders' })
+    const items = await within(openSection).findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Order #41 · Rita Pasta')
+    expect(items[1]).toHaveTextContent('Order #40 · Early Bird')
+
+    await user.click(within(openSection).getByLabelText(/Late only/i))
+    const filtered = within(openSection).getAllByRole('listitem')
+    expect(filtered).toHaveLength(1)
+    expect(filtered[0]).toHaveTextContent('Order #41 · Rita Pasta')
   })
 })

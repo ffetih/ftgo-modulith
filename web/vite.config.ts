@@ -11,6 +11,7 @@ const proxyPaths = [
   '/deliveries',
   '/tracking',
   '/reviews',
+  '/reports',
   '/oauth2',
   '/login',
   '/logout',

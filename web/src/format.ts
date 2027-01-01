@@ -36,10 +36,44 @@ export function formatDateTime(iso: string): string {
 }
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const shortDayFormatter = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : dateFormatter.format(date)
+}
+
+/** Parse YYYY-MM-DD in local time so UTC conversion never shifts the day. */
+function parseLocalDay(day: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) return null
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
+
+export function formatDay(day: string): string {
+  const parsed = parseLocalDay(day)
+  return parsed ? dateFormatter.format(parsed) : day
+}
+
+export function formatShortDay(day: string): string {
+  const parsed = parseLocalDay(day)
+  return parsed ? shortDayFormatter.format(parsed) : day
+}
+
+export function formatMinutes(minutes: number | null): string {
+  if (minutes === null) return '—'
+  return `${Math.round(minutes)} min`
+}
+
+export function formatElapsed(iso: string, nowMs = Date.now()): string {
+  const sinceMs = Date.parse(iso)
+  if (Number.isNaN(sinceMs)) return ''
+  const totalMinutes = Math.max(0, Math.floor((nowMs - sinceMs) / 60_000))
+  if (totalMinutes < 1) return 'for under 1 min'
+  if (totalMinutes < 60) return `for ${totalMinutes} min`
+  const hours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  return mins === 0 ? `for ${hours} h` : `for ${hours} h ${mins} min`
 }
 
 export function formatAddress(address: Address): string {

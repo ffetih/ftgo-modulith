@@ -12,6 +12,7 @@ import { LoginLink } from './login'
 import { useHashRoute, type Route } from './router'
 import type { Consumer, Me, Role } from './types'
 import { CourierView } from './views/CourierView'
+import { OfficeView } from './views/OfficeView'
 import { OrderDetailView } from './views/OrderDetailView'
 import { OrdersListView } from './views/OrdersListView'
 import { RestaurantView } from './views/RestaurantView'
@@ -29,23 +30,22 @@ function getPageTitle(route: Route, me: Me | null): string {
   const isConsumer = hasRole(me, 'consumer')
   const isRestaurant = hasRole(me, 'restaurant')
   const isCourier = hasRole(me, 'courier')
+  const isAdmin = hasRole(me, 'admin')
+
+  if (route.name === 'office' && isAdmin) return 'Office | FTGO'
+  if (route.name === 'menu' && isRestaurant) return 'Restaurant menu | FTGO'
+  if (route.name === 'kitchen' && isRestaurant) return 'Kitchen | FTGO'
+  if (route.name === 'deliveries' && isCourier) return 'Deliveries | FTGO'
 
   if (isConsumer) {
     if (route.name === 'order') return `Order #${route.id} | FTGO`
     if (route.name === 'orders') return 'Your orders | FTGO'
     if (route.name === 'restaurant') return 'Menu | FTGO'
+    return 'Restaurants | FTGO'
   }
-  if (isRestaurant) {
-    if (route.name === 'menu') return 'Restaurant menu | FTGO'
-    if (route.name === 'kitchen' || (!isConsumer && route.name === 'home')) {
-      return 'Kitchen | FTGO'
-    }
-  }
-  if (isCourier) {
-    if (route.name === 'deliveries' || (!isConsumer && !isRestaurant && route.name === 'home')) {
-      return 'Deliveries | FTGO'
-    }
-  }
+  if (isRestaurant) return 'Kitchen | FTGO'
+  if (isCourier) return 'Deliveries | FTGO'
+  if (isAdmin) return 'Office | FTGO'
   return 'Restaurants | FTGO'
 }
 
@@ -100,6 +100,7 @@ export function App() {
   const isConsumer = hasRole(me, 'consumer')
   const isRestaurant = hasRole(me, 'restaurant')
   const isCourier = hasRole(me, 'courier')
+  const isAdmin = hasRole(me, 'admin')
 
   const loadConsumerProfile = useCallback(async (signal?: AbortSignal) => {
     setConsumerStatus('loading')
@@ -142,17 +143,21 @@ export function App() {
       ? { name: 'kitchen' }
       : isCourier
         ? { name: 'deliveries' }
-        : { name: 'home' }
+        : isAdmin
+          ? { name: 'office' }
+          : { name: 'home' }
 
   const activeNav = (() => {
-    if (route.name === 'orders' || route.name === 'order') return 'orders'
-    if (route.name === 'kitchen') return 'kitchen'
-    if (route.name === 'menu') return 'menu'
-    if (route.name === 'deliveries') return 'deliveries'
-    if (route.name === 'restaurant') return 'restaurants'
+    if (route.name === 'office' && isAdmin) return 'office'
+    if (route.name === 'kitchen' && isRestaurant) return 'kitchen'
+    if (route.name === 'menu' && isRestaurant) return 'menu'
+    if (route.name === 'deliveries' && isCourier) return 'deliveries'
+    if ((route.name === 'orders' || route.name === 'order') && isConsumer) return 'orders'
+    if (route.name === 'restaurant' && isConsumer) return 'restaurants'
     if (isConsumer) return 'restaurants'
     if (isRestaurant) return 'kitchen'
     if (isCourier) return 'deliveries'
+    if (isAdmin) return 'office'
     return 'restaurants'
   })()
 
@@ -186,26 +191,25 @@ export function App() {
       )
     }
 
-    // Restaurant views, and its first page for who is not also a consumer
-    const wantsDeliveries = isCourier && route.name === 'deliveries'
-    if (
-      isRestaurant &&
-      (route.name === 'kitchen' || route.name === 'menu' || (!isConsumer && !wantsDeliveries))
-    ) {
+    // Explicit role routes first so multi-role users can open every page
+    if (route.name === 'office' && isAdmin) {
+      return <OfficeView />
+    }
+
+    if ((route.name === 'kitchen' || route.name === 'menu') && isRestaurant) {
       return (
         <RestaurantView
-          mode={route.name === 'menu' ? 'menu' : 'kitchen'}
+          mode={route.name}
           onModeChange={(nextMode) => navigate({ name: nextMode })}
         />
       )
     }
 
-    // Courier view
-    if (isCourier && (route.name === 'deliveries' || !isConsumer)) {
+    if (route.name === 'deliveries' && isCourier) {
       return <CourierView />
     }
 
-    // Consumer views
+    // Consumer views (explicit consumer routes or consumer default home)
     if (isConsumer) {
       if (consumerStatus === 'idle' || consumerStatus === 'loading') {
         return <LoadingView label="Loading your profile…" />
@@ -273,6 +277,24 @@ export function App() {
       )
     }
 
+    // Default start pages for non-consumer roles
+    if (isRestaurant) {
+      return (
+        <RestaurantView
+          mode="kitchen"
+          onModeChange={(nextMode) => navigate({ name: nextMode })}
+        />
+      )
+    }
+
+    if (isCourier) {
+      return <CourierView />
+    }
+
+    if (isAdmin) {
+      return <OfficeView />
+    }
+
     // Logged-in user with no recognized role
     if (route.name === 'restaurant') {
       return (
@@ -322,7 +344,7 @@ export function App() {
             <span className="brand-name">FTGO</span>
           </a>
 
-          {me && (isConsumer || isRestaurant || isCourier) && (
+          {me && (isConsumer || isRestaurant || isCourier || isAdmin) && (
             <nav aria-label="Primary" className="primary-nav">
               {isConsumer && (
                 <>
@@ -389,6 +411,20 @@ export function App() {
                   }}
                 >
                   Deliveries
+                </a>
+              )}
+
+              {isAdmin && (
+                <a
+                  href="#/office"
+                  className={`nav-link ${activeNav === 'office' ? 'is-active' : ''}`}
+                  aria-current={activeNav === 'office' ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    navigate({ name: 'office' })
+                  }}
+                >
+                  Office
                 </a>
               )}
             </nav>

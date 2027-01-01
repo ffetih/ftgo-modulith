@@ -22,6 +22,7 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const handledCloseRef = useRef(false)
   const titleId = useId()
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export function ConfirmDialog({
     if (!dialog) return
 
     if (open) {
+      handledCloseRef.current = false
       if (!dialog.open) {
         if (typeof dialog.showModal === 'function') {
           dialog.showModal()
@@ -37,7 +39,12 @@ export function ConfirmDialog({
         }
       }
     } else if (dialog.open) {
-      dialog.close()
+      handledCloseRef.current = true
+      if (typeof dialog.close === 'function') {
+        dialog.close()
+      } else {
+        dialog.removeAttribute('open')
+      }
     }
   }, [open])
 
@@ -46,18 +53,33 @@ export function ConfirmDialog({
     if (!dialog) return
 
     const handleClose = () => {
-      const result = dialog.returnValue
-      dialog.returnValue = ''
-      if (result === 'confirm') {
-        onConfirm()
-      } else {
-        onClose()
+      if (handledCloseRef.current) {
+        handledCloseRef.current = false
+        return
       }
+      onClose()
     }
 
     dialog.addEventListener('close', handleClose)
     return () => dialog.removeEventListener('close', handleClose)
-  }, [onConfirm, onClose])
+  }, [onClose])
+
+  const closeWith = (value: 'cancel' | 'confirm') => {
+    handledCloseRef.current = true
+    const dialog = dialogRef.current
+    if (dialog?.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close()
+      } else {
+        dialog.removeAttribute('open')
+      }
+    }
+    if (value === 'confirm') {
+      onConfirm()
+    } else {
+      onClose()
+    }
+  }
 
   return (
     <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId}>
@@ -65,21 +87,27 @@ export function ConfirmDialog({
         {title}
       </h1>
       <p className="confirm-dialog-message">{message}</p>
-      <form method="dialog" className="confirm-dialog-actions">
+      <form
+        method="dialog"
+        className="confirm-dialog-actions"
+        onSubmit={(event) => {
+          event.preventDefault()
+        }}
+      >
         <button
-          type="submit"
-          value="cancel"
+          type="button"
           className="btn btn-secondary"
           autoFocus
           disabled={busy}
+          onClick={() => closeWith('cancel')}
         >
           {cancelLabel}
         </button>
         <button
-          type="submit"
-          value="confirm"
+          type="button"
           className="btn btn-danger"
           disabled={busy}
+          onClick={() => closeWith('confirm')}
         >
           {confirmLabel}
         </button>

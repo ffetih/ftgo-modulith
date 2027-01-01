@@ -8,6 +8,7 @@ export type Route =
   | { name: 'kitchen' }
   | { name: 'menu' }
   | { name: 'deliveries' }
+  | { name: 'office' }
 
 export function parseHash(hash: string): Route {
   const cleaned = hash.replace(/^#/, '') || '/'
@@ -39,6 +40,10 @@ export function parseHash(hash: string): Route {
     return { name: 'deliveries' }
   }
 
+  if (path === '/office') {
+    return { name: 'office' }
+  }
+
   return { name: 'home' }
 }
 
@@ -58,6 +63,8 @@ export function toHash(route: Route): string {
       return '#/menu'
     case 'deliveries':
       return '#/deliveries'
+    case 'office':
+      return '#/office'
   }
 }
 
