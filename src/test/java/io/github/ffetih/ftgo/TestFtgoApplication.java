@@ -4,7 +4,7 @@ import io.github.ffetih.ftgo.payment.FakeStripe;
 import org.springframework.boot.SpringApplication;
 
 /**
- * Starts the application with its own PostgreSQL, a fake of Stripe and a fake identity provider:
+ * Starts the application with its own PostgreSQL, a fake of Stripe, a fake identity provider and a mailbox:
  * mvn spring-boot:test-run
  *
  * <p>With FTGO_ISSUER in the environment it uses that identity provider and not the fake.
@@ -19,8 +19,9 @@ public class TestFtgoApplication {
       System.setProperty("ftgo.login.client-secret", FakeIdentityProvider.CLIENT_SECRET);
     }
     SpringApplication.from(FtgoApplication::main)
-        .with(TestDatabase.class)
+        .with(TestDatabase.class, TestMailbox.class)
         .run(
+            "--test.mailbox.port=8096",
             "--ftgo.stripe.secret-key=sk_test_fake",
             "--ftgo.stripe.webhook-secret=" + FakeStripe.WEBHOOK_SECRET,
             "--ftgo.stripe.base-url=" + stripe.url());

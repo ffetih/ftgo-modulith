@@ -31,6 +31,8 @@ Open http://localhost:8094 in two windows, one of them private, and log in with 
 3. **rita** accepts it and cooks, and the page of alice changes by itself.
 4. **carl** starts to work and brings the food.
 5. **alice** says how it was, and everybody sees it at the restaurant.
+6. **rita** writes her mail address under "Menu" and sends herself the statement. It arrives at http://localhost:8096.
+7. **amy** sees all of it in the office.
 
 The page is in `web/` (React). To work on it, keep the application running, and in another terminal:
 `cd web && npm run dev`. It is then on port 5173, and only with the fake login.
@@ -47,6 +49,7 @@ The page is in `web/` (React). To work on it, keep the application running, and 
 | `tracking` | what the consumer sees while waiting | `order`, `payment`, `courier` |
 | `review` | how it was, after the food has arrived | `order`, `courier` |
 | `report` | what the office sees: numbers, open orders, problems, statements | `order`, `payment`, `courier`, `restaurant` |
+| `notification` | mails, and if they have arrived | `report`, `restaurant` |
 
 ```mermaid
 flowchart LR
@@ -63,6 +66,8 @@ flowchart LR
   report -. listens .-> payment
   report -. listens .-> courier
   report -. asks .-> restaurant
+  notification -. asks and listens .-> report
+  notification -. asks .-> restaurant
 ```
 
 There is never an arrow back, so `order` does not know that couriers exist. `review` and `report` came last, and they
@@ -89,6 +94,7 @@ the business.
 | `GET /restaurants/mine` | restaurant | the own ones, with the menus |
 | `GET /restaurants/{id}` | everybody | one restaurant with its menu |
 | `PUT /restaurants/{id}/menu` | its owner | a new menu in place of the old one |
+| `GET` and `PUT /restaurants/{id}/contact` | its owner | where the statements go, nobody else sees it |
 | `POST /orders` | consumer | a new order, with the prices of the menu |
 | `GET /orders` | consumer | the own orders, the newest first |
 | `GET /orders?restaurantId=1` | its restaurant | the paid orders for the kitchen |
@@ -117,9 +123,11 @@ the business.
 | `GET /reports/days?days=14&zone=Europe/Istanbul` | admin | orders, revenue and time to the door, for each day |
 | `GET /reports/restaurants?days=30` | admin | the same for each restaurant |
 | `GET /reports/restaurants/{id}/statement?month=2026-12` | admin, its restaurant | what it has earned in a month, as PDF |
+| `POST /reports/restaurants/{id}/statement/mail?month=2026-12` | admin, its restaurant | sends it, also again |
 | `GET /reports/open-orders` | admin | for whom each order waits, and if it is late |
 | `GET /reports/problems` | admin | refused refunds, and events that no listener could handle |
 | `POST /reports/refused-refunds/{orderId}/done` | admin | somebody has taken care of it |
+| `GET /notifications/statement-mails` | admin | the newest mails, and if they have arrived |
 
 ## Who may do what
 
@@ -212,6 +220,22 @@ draws it, and the design is in `src/main/resources/reports/statement.jrxml`. It 
 
 Jasper usually compiles Java code for a report. Here every expression in the file is only a name, and the texts come
 ready from `StatementPdf`. So nothing has to be compiled, and the application needs no compiler.
+
+### By mail
+
+A restaurant that has told us its mail address gets the statement after the end of each month:
+
+1. `report` looks every hour if a month is over, and says "ready" once for each restaurant. So it does not matter if the
+   application was down on the first day.
+2. `notification` hears it, and saves the mail together with the wish to send it.
+3. After that, and without a transaction, it gets the file from `report` and talks to the mail server.
+
+When the server has no time, we try again until it works. When it does not know the address, we stop, and an admin sees
+it. If we do not hear the answer, the mail can come twice, but with the same `Message-ID`.
+
+On your computer no mail leaves it: [Mailpit](https://mailpit.axllent.org) takes them all. With `test-run` it is at
+http://localhost:8096, with `docker compose up` at http://localhost:8025. For a real server set `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM`.
 
 ## Live tracking
 

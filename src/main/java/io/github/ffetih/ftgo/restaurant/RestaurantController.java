@@ -5,6 +5,7 @@ import io.github.ffetih.ftgo.shared.Money;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -76,16 +77,42 @@ class RestaurantController {
   @PutMapping("/{id}/menu")
   @PreAuthorize("hasRole('restaurant')")
   RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request, Principal user) {
-    var restaurant = repository.findById(id)
+    var restaurant = mine(id, user);
+    restaurant.replaceMenu(toMenu(request.menu()));
+    save(restaurant, "Somebody else has just changed this menu");
+    return RestaurantResponse.of(restaurant.toDetails());
+  }
+
+  /** It is not in the other answers, because everybody can read those. */
+  @Operation(summary = "Where the restaurant gets its statements")
+  @GetMapping("/{id}/contact")
+  @PreAuthorize("hasRole('restaurant')")
+  Contact getContact(@PathVariable("id") long id, Principal user) {
+    return new Contact(mine(id, user).getContactEmail());
+  }
+
+  @Operation(summary = "Change where the restaurant gets its statements, or null for no mails")
+  @PutMapping("/{id}/contact")
+  @PreAuthorize("hasRole('restaurant')")
+  Contact changeContact(@PathVariable("id") long id, @Valid @RequestBody Contact request, Principal user) {
+    var restaurant = mine(id, user);
+    restaurant.setContactEmail(request.email() == null || request.email().isBlank() ? null : request.email());
+    save(restaurant, "Somebody else has just changed this restaurant");
+    return new Contact(restaurant.getContactEmail());
+  }
+
+  private Restaurant mine(long id, Principal user) {
+    return repository.findById(id)
         .filter(it -> it.isManagedBy(user.getName()))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    restaurant.replaceMenu(toMenu(request.menu()));
+  }
+
+  private void save(Restaurant restaurant, String conflict) {
     try {
       repository.save(restaurant);
     } catch (OptimisticLockingFailureException e) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Somebody else has just changed this menu");
+      throw new ResponseStatusException(HttpStatus.CONFLICT, conflict);
     }
-    return RestaurantResponse.of(restaurant.toDetails());
   }
 
   private static List<MenuItem> toMenu(List<Item> items) {
@@ -99,6 +126,9 @@ class RestaurantController {
       @NotBlank @Size(max = 200) String name,
       @NotNull @Valid Address address,
       @NotEmpty List<@NotNull @Valid Item> menu) {
+  }
+
+  record Contact(@Email @Size(max = 320) String email) {
   }
 
   record NewMenu(@NotEmpty List<@NotNull @Valid Item> menu) {

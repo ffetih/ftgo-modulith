@@ -873,7 +873,11 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
                 restaurant={selectedRestaurant}
                 onSaved={() => loadMine({ silent: true })}
               />
-              <StatementCard restaurantId={selectedRestaurant.id} name={selectedRestaurant.name} />
+              <StatementCard
+                key={`statement-${selectedRestaurant.id}`}
+                restaurantId={selectedRestaurant.id}
+                name={selectedRestaurant.name}
+              />
             </>
           )}
         </>

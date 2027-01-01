@@ -3,6 +3,7 @@ import { api, ApiError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { RatingBadge, useRatings } from '../components/Reviews'
 import { lastMonths, MonthSelect, StatementLink } from '../components/Statement'
+import { StatementMails } from '../components/StatementMails'
 import {
   EmptyView,
   ErrorView,
@@ -870,6 +871,7 @@ export function OfficeView() {
       <TodaySection />
       <OpenOrdersSection />
       <ReportsSection />
+      <StatementMails />
     </section>
   )
 }

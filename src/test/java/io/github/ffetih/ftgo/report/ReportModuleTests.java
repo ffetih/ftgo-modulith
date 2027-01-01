@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
+import org.springframework.modulith.test.PublishedEvents;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +29,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -61,6 +63,9 @@ class ReportModuleTests {
   private ReportRepository repository;
 
   @Autowired
+  private StatementAnnouncer announcer;
+
+  @Autowired
   private JdbcClient jdbc;
 
   @Autowired
@@ -71,7 +76,7 @@ class ReportModuleTests {
 
   @BeforeEach
   void startWithNothing() {
-    jdbc.sql("truncate reports.orders, events.event_publication").update();
+    jdbc.sql("truncate reports.orders, reports.statements, events.event_publication").update();
   }
 
   @Test
@@ -245,6 +250,40 @@ class ReportModuleTests {
     assertThat(mvc.get().uri(statement).with(consumer("rita"))).hasStatus(HttpStatus.FORBIDDEN);
     assertThat(mvc.get().uri("/reports/restaurants/7/statement?month=soon").with(admin("amy")))
         .hasStatus(HttpStatus.BAD_REQUEST);
+  }
+
+  @Test
+  void announcesEachStatementOnce(PublishedEvents published) {
+    order(1, 7, "10.00", Instant.parse("2026-12-15T12:00:00Z"));
+    repository.happened(1, Moment.PAID, START);
+    order(2, 8, "10.00", Instant.parse("2026-12-15T12:00:00Z"));
+    repository.happened(2, Moment.PAID, START);
+    repository.happened(2, Moment.CANCELLED, START);
+
+    // in the first night an order can still be cancelled. Then it is the turn of November, and that had no orders.
+    announcer.announceLastMonth(Instant.parse("2027-01-01T05:00:00Z"));
+    assertThat(published.ofType(StatementReady.class)).isEmpty();
+
+    announcer.announceLastMonth(Instant.parse("2027-01-01T12:00:00Z"));
+    announcer.announceLastMonth(Instant.parse("2027-01-01T13:00:00Z"));
+    assertThat(published.ofType(StatementReady.class))
+        .extracting(StatementReady::restaurantId, StatementReady::month)
+        .containsExactly(tuple(7L, YearMonth.parse("2026-12")));
+  }
+
+  @Test
+  void sendsAStatementAgainWhenSomebodyAsks(PublishedEvents published) {
+    when(restaurants.isManager(7, "rita")).thenReturn(true);
+    when(restaurants.get(7)).thenReturn(new RestaurantDetails(7, "Rita Pasta", null, List.of()));
+    var mail = "/reports/restaurants/7/statement/mail?month=2026-12&zone=Europe/Istanbul";
+
+    assertThat(mvc.post().uri(mail).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(published.ofType(StatementReady.class)).isEmpty();
+    assertThat(mvc.post().uri(mail).with(restaurant("rita"))).hasStatus(HttpStatus.ACCEPTED);
+    assertThat(mvc.post().uri(mail).with(admin("amy"))).hasStatus(HttpStatus.ACCEPTED);
+
+    assertThat(published.ofType(StatementReady.class)).hasSize(2)
+        .extracting(StatementReady::id).doesNotHaveDuplicates();
   }
 
   private void order(long orderId, long restaurantId, String total, Instant at) {

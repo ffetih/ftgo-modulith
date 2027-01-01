@@ -24,6 +24,19 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  mail:
+    # Mailpit, see compose.yaml. It shows the mails and sends nothing.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      # with encryption, if the server can do it
+      "[mail.smtp.starttls.enable]": true
+      # without these it waits for ever
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
   http:
     clients:
       connect-timeout: 2s
@@ -42,7 +55,17 @@ server:
         # another page cannot send it with a POST, but the way back from the login and from the bank works
         same-site: lax
 
+management:
+  health:
+    mail:
+      # without the mail server we only send later, nobody has to restart us for that
+      enabled: false
+
 ftgo:
+  # where a month ends for the statements that we send
+  time-zone: ${FTGO_TIME_ZONE:Europe/Istanbul}
+  mail:
+    from: ${MAIL_FROM:FTGO <statements@ftgo.example>}
   login:
     issuer: ${FTGO_ISSUER:http://id.localtest.me:8080/realms/ftgo}
     clients: ftgo-modulith,ftgo-modulith-cli

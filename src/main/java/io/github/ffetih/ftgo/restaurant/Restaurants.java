@@ -2,6 +2,7 @@ package io.github.ffetih.ftgo.restaurant;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -22,6 +23,11 @@ public class Restaurants {
     return repository.findById(restaurantId)
         .orElseThrow(() -> new RestaurantNotFoundException(restaurantId))
         .toDetails();
+  }
+
+  /** The mail address, if we know one. It is not in the details, because those are for everybody. */
+  public Optional<String> contactOf(long restaurantId) {
+    return repository.findById(restaurantId).map(Restaurant::getContactEmail);
   }
 
   /** The restaurants that this user runs. */

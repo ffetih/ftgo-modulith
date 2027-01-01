@@ -2,6 +2,7 @@ import type {
   Address,
   CardToken,
   Consumer,
+  Contact,
   Courier,
   DayReport,
   Delivery,
@@ -17,6 +18,7 @@ import type {
   RestaurantReport,
   RestaurantWithMenu,
   Review,
+  StatementMail,
   Tracking,
 } from './types'
 
@@ -228,6 +230,22 @@ export const api = {
     return request<RestaurantWithMenu | void>(`/restaurants/${id}/menu`, { method: 'PUT', body })
   },
 
+  getContact(id: number, signal?: AbortSignal): Promise<Contact> {
+    return request<Contact>(`/restaurants/${id}/contact`, { signal })
+  },
+
+  changeContact(id: number, email: string | null): Promise<Contact> {
+    return request<Contact>(`/restaurants/${id}/contact`, { method: 'PUT', body: { email } })
+  },
+
+  /** For the restaurant, and for the office. */
+  sendStatement(id: number, month: string, zone = browserTimeZone()): Promise<void> {
+    return request<void>(
+      `/reports/restaurants/${id}/statement/mail?month=${month}&zone=${encodeURIComponent(zone)}`,
+      { method: 'POST' },
+    )
+  },
+
   getRestaurantOrders(restaurantId: number, signal?: AbortSignal): Promise<Order[]> {
     return request<Order[]>(`/orders?restaurantId=${restaurantId}`, { signal })
   },
@@ -297,6 +315,10 @@ export const api = {
 
   getProblems(signal?: AbortSignal): Promise<ProblemsReport> {
     return request<ProblemsReport>('/reports/problems', { signal })
+  },
+
+  getStatementMails(signal?: AbortSignal): Promise<StatementMail[]> {
+    return request<StatementMail[]>('/notifications/statement-mails', { signal })
   },
 
   markRefundDone(orderId: number): Promise<void> {

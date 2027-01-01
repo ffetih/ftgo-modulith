@@ -198,3 +198,21 @@ export type ProblemDetail = {
   status?: number
   detail?: string
 }
+
+/** Where a restaurant gets its statements, null for no mails. */
+export type Contact = {
+  email: string | null
+}
+
+export type StatementMail = {
+  id: string
+  restaurantId: number
+  restaurantName: string
+  month: string
+  zone: string
+  recipient: string | null
+  state: 'WAITING' | 'SENT' | 'REFUSED' | 'NO_ADDRESS'
+  createdAt: string
+  sentAt: string | null
+  problem: string | null
+}

@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.List;
@@ -125,6 +126,28 @@ class RestaurantModuleTests {
   }
 
   @Test
+  void keepsTheMailAddressForItself() {
+    long id = saveRestaurant();
+    assertThat(restaurants.contactOf(id)).isEmpty();
+
+    assertThat(changeContact(id, OWNER, "\"rita@example.com\"")).hasStatusOk();
+
+    assertThat(restaurants.contactOf(id)).contains("rita@example.com");
+    assertThat(mvc.get().uri("/restaurants/{id}/contact", id).with(OWNER)).hasStatusOk().bodyJson()
+        .isStrictlyEqualTo("""
+            {"email": "rita@example.com"}""");
+    assertThat(mvc.get().uri("/restaurants/{id}", id)).hasStatusOk().bodyText().doesNotContain("rita@example.com");
+    assertThat(mvc.get().uri("/restaurants/{id}/contact", id).with(restaurant("rival")))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(changeContact(id, restaurant("rival"), "\"rival@example.com\"")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(changeContact(id, OWNER, "\"not an address\"")).hasStatus(HttpStatus.BAD_REQUEST);
+
+    assertThat(changeContact(id, OWNER, "null")).hasStatusOk();
+    assertThat(restaurants.contactOf(id)).isEmpty();
+    assertThat(restaurants.get(id).menu()).hasSize(2);
+  }
+
+  @Test
   void letsOnlyOneOfTwoNewMenusWin() {
     long id = saveRestaurant();
     var first = repository.findById(id).orElseThrow();
@@ -174,6 +197,11 @@ class RestaurantModuleTests {
 
     assertThat(restaurant.item("2")).isEqualTo(ADANA_KEBAB);
     assertThatThrownBy(() -> restaurant.item("9")).isInstanceOf(MenuItemNotFoundException.class);
+  }
+
+  private MvcTestResult changeContact(long id, RequestPostProcessor user, String email) {
+    return mvc.put().uri("/restaurants/{id}/contact", id).with(user).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"email\": %s}".formatted(email)).exchange();
   }
 
   private long saveRestaurant() {

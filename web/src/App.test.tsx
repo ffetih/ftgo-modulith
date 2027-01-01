@@ -914,6 +914,63 @@ describe('FTGO web application', () => {
       .toHaveAttribute('href', expect.stringContaining(`/reports/restaurants/3/statement?month=${last}&zone=`))
   })
 
+  it('sends the statement to the address that the restaurant has saved', async () => {
+    const user = userEvent.setup()
+    document.cookie = 'FTGO_CSRF=mail-csrf'
+    window.location.hash = '#/menu'
+    const address = { street1: '2 Main St', city: 'Boston', zip: '02110' }
+    const { calls } = installFakeFetch(({ url, method, body }) => {
+      if (url === '/me') return { body: { name: 'rita', roles: ['restaurant'] } }
+      if (url === '/restaurants/mine') return { body: [{ id: 3, name: 'Rita Pasta', address, menu: [] }] }
+      if (url === '/restaurants/3/contact') return { body: method === 'PUT' ? body : { email: null } }
+      return method === 'POST' ? { status: 202 } : { body: [] }
+    })
+    render(<App />)
+    const field = await screen.findByLabelText('Send it every month to')
+    expect(screen.queryByRole('button', { name: 'Send by mail' })).not.toBeInTheDocument()
+
+    await user.type(field, 'rita@example.com')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('button', { name: 'Send by mail' }))
+
+    expect(await screen.findByText(/is on its way to rita@example.com/)).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'PUT')!.body).toEqual({ email: 'rita@example.com' })
+    const sent = calls.find((call) => call.method === 'POST')!
+    expect(sent.url).toMatch(/^\/reports\/restaurants\/3\/statement\/mail\?month=\d{4}-\d{2}&zone=/)
+    expect(sent.headers['X-XSRF-TOKEN']).toBe('mail-csrf')
+  })
+
+  it('shows the office which restaurant has not got its statement', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/office'
+    const mail = {
+      restaurantId: 3, month: '2026-12', zone: 'Europe/Istanbul', recipient: null, sentAt: null, problem: null,
+      createdAt: '2027-01-01T12:07:00Z',
+    }
+    const { calls } = installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') return { body: { refusedRefunds: [], stuckEvents: [] } }
+      if (url === '/notifications/statement-mails') {
+        return {
+          body: [
+            { ...mail, id: 'a', restaurantName: 'Rita Pasta', state: 'NO_ADDRESS' },
+            { ...mail, id: 'b', restaurantName: 'Pizzeria', state: 'SENT', recipient: 'pizza@example.com' },
+          ],
+        }
+      }
+      return { body: [] }
+    })
+    render(<App />)
+    const row = (await screen.findByRole('rowheader', { name: 'Rita Pasta' })).closest('tr')!
+    expect(within(row).getByText('! No address')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('We try it again for Rita Pasta.')).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'POST')!.url)
+      .toBe('/reports/restaurants/3/statement/mail?month=2026-12&zone=Europe%2FIstanbul')
+  })
+
   it('knows the months also in January', () => {
     expect(lastMonths(new Date(2027, 0, 31)).slice(0, 3)).toEqual(['2027-01', '2026-12', '2026-11'])
   })

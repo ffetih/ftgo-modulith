@@ -35,6 +35,9 @@ class Restaurant {
   @Embedded
   private Address address;
 
+  /** Where the statements go, if the restaurant wants them by mail. */
+  private String contactEmail;
+
   @ElementCollection
   @CollectionTable(schema = "restaurants", name = "menu_items", joinColumns = @JoinColumn(name = "restaurant_id"))
   @OrderBy("id")
@@ -57,6 +60,14 @@ class Restaurant {
   void replaceMenu(List<MenuItem> newMenu) {
     menu.clear();
     menu.addAll(newMenu);
+  }
+
+  void setContactEmail(String contactEmail) {
+    this.contactEmail = contactEmail;
+  }
+
+  String getContactEmail() {
+    return contactEmail;
   }
 
   Long getId() {

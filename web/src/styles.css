@@ -660,6 +660,7 @@ a {
 }
 
 input[type='text'],
+input[type='email'],
 textarea,
 select {
   font: inherit;
@@ -674,6 +675,7 @@ select {
 }
 
 input[type='text']:user-invalid,
+input[type='email']:user-invalid,
 select:user-invalid {
   border-color: var(--danger-text);
   background-color: var(--danger-bg);
@@ -1964,4 +1966,20 @@ legend {
 .statement-card h2,
 .statement-card p {
   margin: 0;
+}
+
+.statement-card .statement-mail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  flex-basis: 100%;
+}
+
+.statement-mail .field {
+  flex: 1 1 14rem;
+}
+
+.statement-card .alert {
+  flex-basis: 100%;
 }

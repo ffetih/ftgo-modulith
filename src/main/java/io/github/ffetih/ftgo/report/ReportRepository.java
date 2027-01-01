@@ -122,6 +122,22 @@ class ReportRepository {
     return new Statement(lines, cancelled);
   }
 
+  /** The restaurants with money in this month that were not announced before. Each one is here only once, ever. */
+  List<Long> newStatements(LocalDate month, Instant from, Instant to, Instant now) {
+    return jdbc.sql("""
+            insert into reports.statements (restaurant_id, month, announced_at)
+            select distinct restaurant_id, cast(:month as date), cast(:now as timestamptz) from reports.orders
+            where received_at >= :from and received_at < :to and paid_at is not null and cancelled_at is null
+            on conflict do nothing
+            returning restaurant_id""")
+        .param("month", month)
+        .param("now", utc(now))
+        .param("from", utc(from))
+        .param("to", utc(to))
+        .query(Long.class)
+        .list();
+  }
+
   /** The oldest first. */
   List<OpenOrder> open(Instant now) {
     return jdbc.sql("""
