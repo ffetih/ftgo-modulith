@@ -34,6 +34,10 @@ class ProviderCalls {
   @TransactionalEventListener
   void on(ChargeRequested event) {
     var payment = repository.findById(event.paymentId()).orElseThrow();
+    if (!payment.getState().isOpen()) {
+      // somebody else was faster, or the same event comes again
+      return;
+    }
     var answer = ask(payment);
     write(() -> results.charged(payment.getId(), answer));
   }

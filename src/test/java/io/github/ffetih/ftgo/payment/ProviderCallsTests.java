@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Somebody else writes the same payment in the same moment. This needs exact timing, so nothing here is real. */
@@ -33,11 +35,11 @@ class ProviderCallsTests {
   void isAnnounced() {
     payment.opened("pi_1");
     when(repository.findById(payment.getId())).thenReturn(Optional.of(payment));
-    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
   }
 
   @Test
   void writesAgainButAsksTheProviderOnlyOnce() {
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
     doThrow(TOO_LATE).doNothing().when(results).charged(payment.getId(), ChargeResult.PAID);
 
     calls.on(ChargeRequested.of(payment));
@@ -47,7 +49,17 @@ class ProviderCallsTests {
   }
 
   @Test
+  void asksNobodyWhenItIsAlreadyOver() {
+    payment.charged(ChargeResult.PAID, Instant.now());
+
+    calls.on(ChargeRequested.of(payment));
+
+    verifyNoInteractions(provider, results);
+  }
+
+  @Test
   void leavesItToTheNextTryWhenItNeverWorks() {
+    when(provider.charge("pi_1", "card")).thenReturn(ChargeResult.PAID);
     doThrow(TOO_LATE).when(results).charged(payment.getId(), ChargeResult.PAID);
 
     assertThatThrownBy(() -> calls.on(ChargeRequested.of(payment))).isSameAs(TOO_LATE);

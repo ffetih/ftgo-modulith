@@ -61,8 +61,9 @@ flowchart BT
   notification --> restaurant
 ```
 
-A line goes to the module that is used. There is never a way back, so `order` does not know that couriers exist. Each module has
-its own schema in the database, and a test checks that nobody uses more than it may.
+A line goes to the module that is used. There is never a way back, so `order` does not know that couriers
+exist. Each module has its own schema in the database, and a test checks that no module uses code of another one that it
+may not use.
 
 The [documentation](https://ffetih.github.io/ftgo-modulith) tells the rest:
 

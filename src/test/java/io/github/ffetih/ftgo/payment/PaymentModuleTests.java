@@ -60,6 +60,7 @@ class PaymentModuleTests {
         .toArriveAndVerify(event -> assertThat(event.reference()).isEqualTo(1));
     // the event is there a moment before the commit
     waitForState(PaymentState.PAID);
+    assertThat(repository.findByReference(1).orElseThrow().getCardToken()).as("nobody needs it now").isNull();
   }
 
   @Test

@@ -109,7 +109,8 @@ ftgo:
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
     base-url: https://api.stripe.com
-    return-url: http://localhost:8094/payments/return
+    # our address, as the browser of the consumer sees it
+    return-url: ${STRIPE_RETURN_URL:http://localhost:8094/payments/return}
     currency: usd
 
 springdoc:

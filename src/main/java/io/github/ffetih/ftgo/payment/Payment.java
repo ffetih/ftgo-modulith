@@ -28,6 +28,7 @@ class Payment {
   @Embedded
   private Money amount;
 
+  /** Empty when it is over, because then nobody needs it any more. */
   private String cardToken;
 
   private String payerId;
@@ -77,6 +78,9 @@ class Payment {
         }
         confirmationUrl = result.confirmationUrl();
       }
+    }
+    if (!state.isOpen()) {
+      cardToken = null;
     }
   }
 
