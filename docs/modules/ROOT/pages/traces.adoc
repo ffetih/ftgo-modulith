@@ -1,0 +1,53 @@
+= Where the time goes
+:description: One order in Jaeger, from the click to Stripe, and also through the events.
+
+Alice waits for her order. Is it our database, the bank, or a listener that is stuck? A trace answers this. It is the list of all steps that belong to one click, and each step knows how long it was.
+
+image::trace.png["An order in Jaeger: 13 steps in 111 ms",link=_images/trace.png]
+
+Click on the picture to see it in full size. From top to bottom:
+
+. Alice has her answer after 63 ms. In this time, `order` has asked `consumer` and `restaurant`, and told `payment` what it wants.
+. `tracking` and `report` hear about the order, both at the same time.
+. Three calls to Stripe, here to our fake: announce the payment, look at it, take the money.
+. `report` and `tracking` hear that it is paid.
+
+Only the first step is the request. The rest happens in other threads, some of it after alice has her answer, and it is still the same trace.
+
+== Look at it
+
+[cols="1,2"]
+|===
+|How you run it |Where Jaeger is
+
+|`mvn spring-boot:test-run` |http://localhost:8097
+|`docker compose up` |http://localhost:16686
+|xref:kubernetes.adoc[In Kubernetes] |http://traces.localtest.me:8094
+|===
+
+Choose the service `ftgo-modulith` and the operation `http post /orders`.
+
+In the log, every line that belongs to a trace has its number: the long one in brackets, up to the `-`. Copy it into the search field of Jaeger.
+
+== What is in a trace
+
+* Each request, and each call to Stripe.
+* Each step from one module into another, with the name of the module. This comes from Spring Modulith. What a module does for itself has no line: here `order` also hears that it is paid, but the trace has started in `order`.
+* Each listener for an event. In another thread a trace normally ends, because nobody takes its number along. We let Spring do this, and a test checks it: an order has to reach Stripe with the same number.
+
+We have written almost no code for it. Spring measures this by itself, and sends it in the format of https://opentelemetry.io[OpenTelemetry]. So instead of Jaeger it can also be another program.
+
+== What is not in it
+
+* *What a clock starts*, the health checks, and the live pages, which stay open for half an hour. Nobody would find an order between them.
+* *Questions to the database.* We see only how long the step around them was.
+* *The second try of an event.* It gets a new trace, because only the event is saved, and not the number.
+* *Numbers over time*, for example how many orders in an hour. That is the work of Prometheus.
+
+== When Jaeger is not there
+
+Nothing happens to an order. We collect the steps and send them from time to time. If nobody takes them, they are lost, and the log says so.
+
+We keep every trace. With many users, one of ten is enough: `management.tracing.sampling.probability`.
+
+WARNING: Jaeger has no login. Everybody who opens it sees which requests there were. The traces have no names, addresses or cards, but it still does not belong on the internet.

@@ -12,6 +12,7 @@ flowchart LR
     T[Traefik] --> A[ftgo] & B[ftgo]
     A & B --> P[(PostgreSQL)]
     A & B --> M[Mailpit]
+    A & B --> J[Jaeger]
   end
   subgraph theirs [cluster of identity-provider]
     I[identity-provider]
@@ -48,7 +49,7 @@ kubectl apply -k deploy
 kubectl -n ftgo rollout status deployment/ftgo
 ----
 
-FTGO is then at http://localhost:8094, and the mailbox at http://mail.localtest.me:8094.
+FTGO is then at http://localhost:8094, the mailbox at http://mail.localtest.me:8094, and xref:traces.adoc[the traces] at http://traces.localtest.me:8094.
 
 == Take one away
 

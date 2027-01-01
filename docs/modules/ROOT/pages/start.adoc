@@ -8,7 +8,7 @@ You need Java 25, Maven and Docker. Maven brings its own Node.js for the page.
 mvn spring-boot:test-run
 ----
 
-This starts everything that the application needs: PostgreSQL, a small fake of Stripe, a login where you click on a name, and a mailbox. It forgets all data when you stop it.
+This starts everything that the application needs: PostgreSQL, a small fake of Stripe, a login where you click on a name, a mailbox, and Jaeger. It forgets all data when you stop it.
 
 == A first order
 
@@ -22,13 +22,15 @@ Open http://localhost:8094 in two windows, one of them private:
 . *rita* writes her mail address under "Menu". The code for it arrives at http://localhost:8096, and then also her statement.
 . *amy* sees all of it in the office.
 
+At http://localhost:8097 you see xref:traces.adoc[what happened inside] after each click.
+
 To see how alice confirms a payment at her bank, she orders with the card `pm_card_threeDSecure2Required`.
 
 == Keep the data
 
 [source,sh]
 ----
-docker compose up -d      # PostgreSQL and the mailbox, at http://localhost:8025
+docker compose up -d      # PostgreSQL, the mailbox and Jaeger
 mvn spring-boot:run
 ----
 

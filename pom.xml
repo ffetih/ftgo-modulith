@@ -13,7 +13,7 @@
 
   <groupId>io.github.ffetih</groupId>
   <artifactId>ftgo-modulith</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
 
   <properties>
     <java.version>25</java.version>
@@ -82,6 +82,20 @@
       <artifactId>spring-modulith-starter-jdbc</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-opentelemetry</artifactId>
+    </dependency>
+    <dependency>
+      <!-- shows in a trace where one module calls another. Our own code needs the api of it, for what we leave out -->
+      <groupId>org.springframework.modulith</groupId>
+      <artifactId>spring-modulith-observability-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.modulith</groupId>
+      <artifactId>spring-modulith-observability-core</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>${springdoc.version}</version>
@@ -121,6 +135,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-opentelemetry-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

@@ -141,6 +141,7 @@ class TwoApplicationsTests {
             "--spring.datasource.url=" + DATABASE.getJdbcUrl(),
             "--spring.datasource.username=" + DATABASE.getUsername(),
             "--spring.datasource.password=" + DATABASE.getPassword(),
+            "--management.tracing.export.enabled=false",
             "--ftgo.login.issuer=" + ISSUER.issuer(),
             "--ftgo.login.client-secret=" + FakeIdentityProvider.CLIENT_SECRET);
   }

@@ -35,6 +35,8 @@ Open http://localhost:8094 in two windows, one of them private, and log in with 
    statement.
 7. **amy** sees all of it in the office.
 
+What happened inside after each click is at http://localhost:8097, in Jaeger.
+
 With the real login, the real Stripe or your own database:
 [Start it](https://ffetih.github.io/ftgo-modulith/start.html).
 
@@ -70,6 +72,7 @@ The [documentation](https://ffetih.github.io/ftgo-modulith) tells the rest:
 - [Money](https://ffetih.github.io/ftgo-modulith/architecture/money.html), when the bank asks back or does not answer
 - [Login and rights](https://ffetih.github.io/ftgo-modulith/architecture/login.html)
 - [Settings and problems](https://ffetih.github.io/ftgo-modulith/operations.html)
+- [Where the time goes](https://ffetih.github.io/ftgo-modulith/traces.html), one order in Jaeger
 - [All requests](https://ffetih.github.io/ftgo-modulith/api.html), and with a form to try them at
   http://localhost:8094/swagger-ui.html
 - [On Kubernetes](https://ffetih.github.io/ftgo-modulith/kubernetes.html), twice and with Argo CD

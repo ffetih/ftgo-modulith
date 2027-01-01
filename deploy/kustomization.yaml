@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - postgres.yaml
   - mailpit.yaml
+  - jaeger.yaml
   - ftgo.yaml
   - ingress.yaml
 images:

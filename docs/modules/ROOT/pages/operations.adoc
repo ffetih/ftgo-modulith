@@ -18,6 +18,7 @@ All of them are environment variables. The values in the table work with `compos
 |`MAIL_HOST`, `MAIL_PORT` |`localhost`, `1025` |the mail server
 |`MAIL_USERNAME`, `MAIL_PASSWORD` |empty |
 |`MAIL_FROM` |`FTGO <statements@ftgo.example>` |who writes the mails
+|`TRACES_URL` |`http://localhost:4318/v1/traces` |where the xref:traces.adoc[traces] go
 |`FTGO_TIME_ZONE` |`Europe/Istanbul` |where a month ends for the statements
 |===
 
@@ -32,7 +33,9 @@ A secret never belongs into a file of the repository. `.env` is not in Git.
 |8094 |the application, its page and `/swagger-ui.html`
 |8095 |the fake login, only with `test-run`
 |8096 |the mailbox, only with `test-run`
+|8097 |Jaeger, only with `test-run`
 |5433, 1025, 8025 |PostgreSQL and the mailbox of `compose.yaml`
+|4318, 16686 |Jaeger of `compose.yaml`
 |5173 |the page while you work on it
 |===
 
@@ -40,7 +43,7 @@ A secret never belongs into a file of the repository. `.env` is not in Git.
 
 An admin sees it under "Problems", with the listener and the number of attempts. We try again by ourselves, about every 30 seconds. If it does not go away:
 
-. Look in the log for the name of the listener, the reason stands there.
+. Look in the log for the name of the listener, the reason stands there. The long number in that line leads to its xref:traces.adoc[trace].
 . Repair the reason. The next attempt then works, and the event disappears.
 
 The same in the database:

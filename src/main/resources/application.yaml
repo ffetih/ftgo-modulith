@@ -61,6 +61,26 @@ server:
         same-site: lax
 
 management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # Jaeger, see compose.yaml. Without it we lose the traces, and nothing else.
+          endpoint: ${TRACES_URL:http://localhost:4318/v1/traces}
+  tracing:
+    sampling:
+      # all of them. With many users, a part is enough.
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        # Jaeger takes only traces
+        enabled: false
+  observations:
+    enable:
+      # what a clock starts, and every filter of the login: too much to read
+      "[tasks.scheduled]": false
+      "[spring.security]": false
   endpoint:
     health:
       probes:

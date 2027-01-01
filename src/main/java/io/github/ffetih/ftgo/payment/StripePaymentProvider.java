@@ -43,12 +43,12 @@ class StripePaymentProvider implements PaymentProvider {
   @Override
   public String open(String paymentId, Money amount) {
     try {
-      return post("/v1/payment_intents", Map.of(
+      return post(Map.of(
           // Stripe counts in cents
           "amount", String.valueOf(amount.amount().movePointRight(2).longValueExact()),
           "currency", currency,
           "payment_method_types[]", "card",
-          "metadata[payment_id]", paymentId)).id();
+          "metadata[payment_id]", paymentId), "/v1/payment_intents").id();
     } catch (RestClientResponseException e) {
       throw refusedOrUnknown(e);
     }
@@ -61,10 +61,10 @@ class StripePaymentProvider implements PaymentProvider {
       return before.get();
     }
     try {
-      return post("/v1/payment_intents/" + chargeId + "/confirm", Map.of(
+      return post(Map.of(
           "payment_method", cardToken,
           // Stripe adds "payment_intent" with our charge id to this address
-          "return_url", returnUrl)).requireResult();
+          "return_url", returnUrl), "/v1/payment_intents/{id}/confirm", chargeId).requireResult();
     } catch (RestClientResponseException e) {
       if (isDeclined(e)) {
         return ChargeResult.NOT_PAID;
@@ -80,13 +80,13 @@ class StripePaymentProvider implements PaymentProvider {
       return before.get();
     }
     // an error here can mean that the consumer was faster, then the next try finds it above
-    return post("/v1/payment_intents/" + chargeId + "/cancel", Map.of()).requireResult();
+    return post(Map.of(), "/v1/payment_intents/{id}/cancel", chargeId).requireResult();
   }
 
   @Override
   public void refund(String chargeId) {
     try {
-      post("/v1/refunds", Map.of("payment_intent", chargeId));
+      post(Map.of("payment_intent", chargeId), "/v1/refunds");
     } catch (RestClientResponseException e) {
       // an earlier call has done it, and only its answer was lost
       if (!"charge_already_refunded".equals(error(e).code())) {
@@ -104,10 +104,11 @@ class StripePaymentProvider implements PaymentProvider {
     return http.get().uri("/v1/payment_intents/{id}", chargeId).retrieve().body(PaymentIntent.class);
   }
 
-  private PaymentIntent post(String path, Map<String, String> fields) {
+  /** The id comes into the path here and not before, or every payment would have its own name in the traces. */
+  private PaymentIntent post(Map<String, String> fields, String path, Object... ids) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     fields.forEach(form::add);
-    return http.post().uri(path)
+    return http.post().uri(path, ids)
         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
         .body(form)
         .retrieve()

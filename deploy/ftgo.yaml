@@ -67,6 +67,15 @@ spec:
                   key: FTGO_CLIENT_SECRET
             - name: MAIL_HOST
               value: mailpit
+            - name: TRACES_URL
+              value: http://jaeger:4318/v1/traces
+            # so a trace also says which of the two it was
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.instance.id=$(POD_NAME)
           startupProbe:
             httpGet:
               path: /actuator/health/liveness

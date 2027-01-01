@@ -10,6 +10,7 @@
 * Look it up
 ** xref:api.adoc[All requests]
 ** xref:operations.adoc[Settings and problems]
+** xref:traces.adoc[Where the time goes]
 ** xref:kubernetes.adoc[On Kubernetes]
 * Why it is like this
 ** xref:decisions/0001-one-application.adoc[1. One application with modules]
