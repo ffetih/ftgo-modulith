@@ -61,6 +61,11 @@ server:
         same-site: lax
 
 management:
+  endpoint:
+    health:
+      probes:
+        # Kubernetes asks if it lives, and if it is ready for requests
+        enabled: true
   health:
     mail:
       # without the mail server we only send later, nobody has to restart us for that

@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
+import java.util.List;
 
 import static io.github.ffetih.ftgo.TestUsers.admin;
 import static io.github.ffetih.ftgo.TestUsers.consumer;
@@ -34,7 +35,9 @@ class FtgoApplicationTests {
 
   @Test
   void isHealthy() {
-    assertThat(mvc.get().uri("/actuator/health")).hasStatusOk();
+    for (var path : List.of("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")) {
+      assertThat(mvc.get().uri(path)).as(path).hasStatusOk();
+    }
   }
 
   @Test

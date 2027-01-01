@@ -1,0 +1,18 @@
+# Only for k3d on a computer, and not part of the kustomization.
+# id.localtest.me is 127.0.0.1, which is the pod itself inside of a pod. Here it becomes the computer,
+# where the cluster of the identity provider listens. With a real address nobody needs this.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  identity-provider.override: |
+    rewrite stop name exact id.localtest.me host.k3d.internal
+  # Windows can add ".local" to every name, and the answer for such a name takes seconds. So we say at once: no.
+  local-zone.override: |
+    file /etc/coredns/custom/local.db local
+  local.db: |
+    $ORIGIN local.
+    @ 3600 IN SOA ns.local. hostmaster.local. 1 7200 1800 86400 60
+    @ 3600 IN NS  ns.local.

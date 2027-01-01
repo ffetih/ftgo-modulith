@@ -10,6 +10,7 @@
 * Look it up
 ** xref:api.adoc[All requests]
 ** xref:operations.adoc[Settings and problems]
+** xref:kubernetes.adoc[On Kubernetes]
 * Why it is like this
 ** xref:decisions/0001-one-application.adoc[1. One application with modules]
 ** xref:decisions/0002-events-without-a-broker.adoc[2. Events without Kafka]

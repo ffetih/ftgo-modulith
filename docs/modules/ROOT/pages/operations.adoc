@@ -77,7 +77,7 @@ Under "Statements by mail" an admin sees each one:
 
 == Run more than one
 
-Start as many as you want with the same database. They share the login, the live pages and the work. xref:decisions/0009-run-it-twice.adoc[How that works]
+Start as many as you want with the same database. They share the login, the live pages and the work. xref:decisions/0009-run-it-twice.adoc[How that works], and xref:kubernetes.adoc[how to try it].
 
 Each one keeps up to ten connections to the database open, and one of them only waits for news about orders.
 

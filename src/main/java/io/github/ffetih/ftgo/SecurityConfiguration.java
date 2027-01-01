@@ -136,7 +136,7 @@ class SecurityConfiguration {
     requests
         // the end of a stream and the page of an error belong to a request that was already checked
         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-        .requestMatchers(HttpMethod.GET, "/actuator/health", "/restaurants", "/restaurants/*", "/reviews",
+        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/restaurants", "/restaurants/*", "/reviews",
             "/reviews/ratings", "/payments/return")
         .permitAll()
         // Stripe has no login, it signs its messages

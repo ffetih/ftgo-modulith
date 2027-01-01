@@ -1,0 +1,13 @@
+# kubectl apply -k deploy
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ftgo
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - mailpit.yaml
+  - ftgo.yaml
+  - ingress.yaml
+images:
+  - name: ftgo-modulith
+    newTag: local

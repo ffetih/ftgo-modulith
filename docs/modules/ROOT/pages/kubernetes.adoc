@@ -1,0 +1,102 @@
+= On Kubernetes
+:description: FTGO twice in its own cluster, and what happens when one of them goes away.
+:page-diagrams: mermaid
+
+All files are in `deploy/`. They are for a cluster on your computer: PostgreSQL has one copy, and the mails stay inside.
+
+[.mermaid]
+....
+flowchart LR
+  browser([browser])
+  subgraph ours [our cluster]
+    T[Traefik] --> A[ftgo] & B[ftgo]
+    A & B --> P[(PostgreSQL)]
+    A & B --> M[Mailpit]
+  end
+  subgraph theirs [cluster of identity-provider]
+    I[identity-provider]
+  end
+  browser -- localhost:8094 --> T
+  browser -- login --> I
+  A & B -- who is this? --> I
+....
+
+We are a customer of the identity provider. So FTGO has its own cluster, and the two know only one thing of each other: the address `id.localtest.me:8080`.
+
+== Start it
+
+You need the k3d cluster of https://ffetih.github.io/identity-provider[identity-provider] with the tenant `ftgo`, and the `.env` of xref:start.adoc[the real login]. Stop FTGO on your computer first, both use port 8094.
+
+[source,sh]
+----
+k3d cluster start identity-provider
+k3d cluster create ftgo --port 8094:80@loadbalancer
+kubectl config use-context k3d-ftgo
+
+# the address of the identity provider, for the pods
+kubectl apply -f deploy/k3d/coredns-custom.yaml
+kubectl -n kube-system rollout restart deployment/coredns
+
+# the image, without a registry
+mvn package -DskipTests
+docker build -t ftgo-modulith:local .
+k3d image import ftgo-modulith:local -c ftgo
+
+# the secrets. They are never in a file of the repository.
+kubectl apply -f deploy/namespace.yaml
+. ./.env
+kubectl -n ftgo create secret generic ftgo \
+  --from-literal=DB_PASSWORD="$(openssl rand -hex 16)" \
+  --from-literal=FTGO_CLIENT_SECRET="$FTGO_CLIENT_SECRET"
+
+kubectl apply -k deploy
+kubectl -n ftgo rollout status deployment/ftgo
+----
+
+FTGO is then at http://localhost:8094, and the mailbox at http://mail.localtest.me:8094.
+
+== Take one away
+
+Log in as alice, order something, and stay on the page of the order. Then:
+
+[source,sh]
+----
+kubectl -n ftgo get pods -l app=ftgo
+kubectl -n ftgo delete pod <one of them>
+----
+
+Alice is still logged in, and her page goes on. When rita accepts the order now, alice sees it. It does not matter at which of the two they are.
+
+== A new version
+
+[source,sh]
+----
+kubectl -n ftgo rollout restart deployment/ftgo
+kubectl -n ftgo get pods -w
+----
+
+First comes a new one, and only when it is ready, an old one goes:
+
+. It hears that it has to stop, and waits 5 seconds. In this time Traefik stops to send it requests.
+. It closes the live pages. The browsers connect again, now to another one.
+. It ends the requests that still run, and stops.
+
+For a moment the old and the new version run together with the same database. So a migration must never take away something that the old version still needs.
+
+== What Kubernetes asks
+
+[cols="1,3"]
+|===
+|Question |What it means
+
+|`/actuator/health/liveness` |Does it still work? If not, it is started again. The database is not part of this question: a restart would not repair it.
+|`/actuator/health/readiness` |May it get requests? If not, only the others get them.
+|===
+
+== Stop it, or remove it
+
+[source,sh]
+----
+k3d cluster stop ftgo    # everything is still there with "k3d cluster start ftgo"
+k3d cluster delete ftgo  # also the database and the secrets are gone
+----

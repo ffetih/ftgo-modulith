@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ftgo
+spec:
+  selector:
+    app: ftgo
+  ports:
+    - port: 80
+      targetPort: 8094
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ftgo
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      # the new one has to work before an old one goes
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: ftgo
+  template:
+    metadata:
+      labels:
+        app: ftgo
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      # the requests that run get time to end
+      terminationGracePeriodSeconds: 45
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:18
+          securityContext: &locked
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          command: [sh, -c, until pg_isready -h postgres -U ftgo; do sleep 2; done]
+      containers:
+        - name: ftgo
+          image: ftgo-modulith
+          securityContext: *locked
+          ports:
+            - containerPort: 8094
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/ftgo
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ftgo
+                  key: DB_PASSWORD
+            - name: FTGO_ISSUER
+              value: http://id.localtest.me:8080/realms/ftgo
+            - name: FTGO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ftgo
+                  key: FTGO_CLIENT_SECRET
+            - name: MAIL_HOST
+              value: mailpit
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8094
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8094
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8094
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              # first everybody has to hear that this one goes
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# when somebody empties a node, one has to stay
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ftgo
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ftgo
