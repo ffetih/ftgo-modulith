@@ -13,6 +13,7 @@ import {
   ORDER_STATE_LABEL,
   STEP_LABEL,
 } from '../format'
+import { useInOrder } from '../hooks/useInOrder'
 import type { Order, Payment, Step, Tracking } from '../types'
 
 const HAPPY_PATH: { step: Step; shortLabel: string }[] = [
@@ -54,14 +55,19 @@ export function OrderDetailView({
   const [streamEpoch, setStreamEpoch] = useState(0)
   const lastStepCountRef = useRef(-1)
 
+  const ask = useInOrder()
+
   const loadOrder = useCallback(
     async (signal?: AbortSignal) => {
+      const isNew = ask()
       try {
         const fetched = await api.getOrder(orderId, signal)
+        if (!isNew()) return
         setOrder(fetched)
         setLoadError(null)
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
+        if (!isNew()) return
         setLoadError(
           err instanceof ApiError && err.status === 404
             ? 'We could not find this order.'
@@ -73,7 +79,7 @@ export function OrderDetailView({
         setLoading(false)
       }
     },
-    [orderId],
+    [ask, orderId],
   )
 
   useEffect(() => {
@@ -391,7 +397,7 @@ export function OrderDetailView({
             <div className="card timeline-card">
               <div className="section-header-row">
                 <h2>Updates</h2>
-                {streamError && (
+                {!isFinished && streamStatus === 'closed' && (
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"

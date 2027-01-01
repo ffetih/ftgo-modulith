@@ -24,6 +24,7 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const handledCloseRef = useRef(false)
   const titleId = useId()
+  const messageId = useId()
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -82,11 +83,11 @@ export function ConfirmDialog({
   }
 
   return (
-    <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId}>
+    <dialog ref={dialogRef} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={messageId}>
       <h1 id={titleId} className="confirm-dialog-title">
         {title}
       </h1>
-      <p className="confirm-dialog-message">{message}</p>
+      <p id={messageId} className="confirm-dialog-message">{message}</p>
       <form
         method="dialog"
         className="confirm-dialog-actions"

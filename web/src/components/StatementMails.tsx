@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { api, ApiError } from '../api'
 import { formatDateTime } from '../format'
+import { useInOrder } from '../hooks/useInOrder'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type { StatementMail } from '../types'
 import { nameOf } from './Statement'
@@ -22,17 +23,22 @@ export function StatementMails() {
   const [busy, setBusy] = useState(false)
   const headingId = useId()
 
+  const ask = useInOrder()
+
   const load = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
+    const isNew = ask()
     try {
-      setMails(await api.getStatementMails(options?.signal))
+      const list = await api.getStatementMails(options?.signal)
+      if (!isNew()) return
+      setMails(list)
       setError(null)
       setOffline(false)
     } catch (err) {
-      if (options?.signal?.aborted) return
+      if (options?.signal?.aborted || !isNew()) return
       if (!options?.silent) setError(err instanceof Error ? err.message : 'Could not load the mails.')
       else if (!(err instanceof ApiError && err.status === 401)) setOffline(true)
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()

@@ -21,6 +21,7 @@ import {
   formatShortDay,
   formatTime,
 } from '../format'
+import { useInOrder } from '../hooks/useInOrder'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type {
   DayReport,
@@ -83,19 +84,24 @@ function ProblemsSection() {
   const [notice, setNotice] = useState<{ kind: 'error' | 'info'; message: string } | null>(null)
   const headingId = useId()
 
+  const ask = useInOrder()
+
   const load = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
     if (!options?.silent) {
       setLoading(true)
       setError(null)
     }
+    const isNew = ask()
     try {
       const data = await api.getProblems(options?.signal)
+      if (!isNew()) return
       setProblems(data)
       setError(null)
       setOffline(false)
       setUnauthorized(false)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (!isNew()) return
       if (err instanceof ApiError && err.status === 401) {
         setUnauthorized(true)
         if (!options?.silent) setError(err.message)
@@ -110,7 +116,7 @@ function ProblemsSection() {
     } finally {
       if (!options?.silent) setLoading(false)
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -260,19 +266,24 @@ function TodaySection() {
   const [unauthorized, setUnauthorized] = useState(false)
   const headingId = useId()
 
+  const ask = useInOrder()
+
   const load = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
     if (!options?.silent) {
       setLoading(true)
       setError(null)
     }
+    const isNew = ask()
     try {
       const list = await api.getReportDays(2, undefined, options?.signal)
+      if (!isNew()) return
       setDays(list)
       setError(null)
       setOffline(false)
       setUnauthorized(false)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (!isNew()) return
       if (err instanceof ApiError && err.status === 401) {
         setUnauthorized(true)
         if (!options?.silent) setError(err.message)
@@ -287,7 +298,7 @@ function TodaySection() {
     } finally {
       if (!options?.silent) setLoading(false)
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -374,19 +385,24 @@ function OpenOrdersSection() {
   const headingId = useId()
   const filterId = useId()
 
+  const ask = useInOrder()
+
   const load = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
     if (!options?.silent) {
       setLoading(true)
       setError(null)
     }
+    const isNew = ask()
     try {
       const list = await api.getOpenOrders(options?.signal)
+      if (!isNew()) return
       setOrders(list)
       setError(null)
       setOffline(false)
       setUnauthorized(false)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (!isNew()) return
       if (err instanceof ApiError && err.status === 401) {
         setUnauthorized(true)
         if (!options?.silent) setError(err.message)
@@ -401,7 +417,7 @@ function OpenOrdersSection() {
     } finally {
       if (!options?.silent) setLoading(false)
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()
