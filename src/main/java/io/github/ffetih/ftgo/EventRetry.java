@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.FailedEventPublications;
 import org.springframework.modulith.events.ResubmissionOptions;
+import org.springframework.modulith.events.core.EventPublicationRegistry;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -23,11 +24,20 @@ class EventRetry {
   /** Any number, but another one than in the rest of the code. */
   private static final int LOCK = 71;
 
+  /** An event without a result after this time counts as failed, for example because the application was stopped. */
+  private static final Duration LONGEST_WORK = Duration.ofMinutes(1);
+
+  /** Many, so that some events that never work do not keep the others waiting. */
+  private static final int AT_ONCE = 1000;
+
+  private final EventPublicationRegistry allEvents;
+
   private final FailedEventPublications failedEvents;
 
   private final JdbcTemplate jdbc;
 
-  EventRetry(FailedEventPublications failedEvents, JdbcTemplate jdbc) {
+  EventRetry(EventPublicationRegistry allEvents, FailedEventPublications failedEvents, JdbcTemplate jdbc) {
+    this.allEvents = allEvents;
     this.failedEvents = failedEvents;
     this.jdbc = jdbc;
   }
@@ -41,7 +51,10 @@ class EventRetry {
         lock.next();
         if (lock.getBoolean(1)) {
           try {
-            failedEvents.resubmit(ResubmissionOptions.defaults().withMinAge(Duration.ofSeconds(10)));
+            // Spring Modulith can do this by itself, but then all applications do it, and without our lock
+            allEvents.markStalePublicationsFailed(status -> LONGEST_WORK);
+            failedEvents.resubmit(
+                ResubmissionOptions.defaults().withMinAge(Duration.ofSeconds(10)).withBatchSize(AT_ONCE));
           } finally {
             statement.execute("select pg_advisory_unlock(" + LOCK + ")");
           }

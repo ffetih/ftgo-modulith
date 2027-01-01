@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.AssertablePublishedEvents;
@@ -40,6 +41,9 @@ class OrderModuleTests {
 
   @Autowired
   private Orders orders;
+
+  @Autowired
+  private JdbcClient jdbc;
 
   private String consumerId;
 
@@ -140,6 +144,21 @@ class OrderModuleTests {
   }
 
   @Test
+  void isNotCancelledWhenTheBankWasFaster() {
+    var orderId = create(consumer, "/orders", order(restaurantId, """
+        {"menuItemId": "1", "quantity": 1}""", "declined"));
+    waitForState("/orders/" + orderId, "PAYMENT_DECLINED");
+    // the payment knows it already, and the order does not
+    jdbc.sql("update orders.orders set state = 'AWAITING_PAYMENT' where id = :id").param("id", Long.valueOf(orderId))
+        .update();
+
+    assertThat(post(consumer, "/orders/" + orderId + "/cancel", "")).hasStatus(HttpStatus.CONFLICT);
+
+    assertThat(mvc.get().uri("/orders/" + orderId).with(consumer))
+        .bodyJson().extractingPath("$.state").isEqualTo("AWAITING_PAYMENT");
+  }
+
+  @Test
   void givesTheMoneyBackWhenTheOrderIsCancelled() {
     var orderId = placeOrder();
     waitForState("/payments/" + orderId, "PAID");
@@ -216,6 +235,13 @@ class OrderModuleTests {
         .bodyJson().extractingPath("$[*].id").asArray().containsExactly(Integer.valueOf(paid));
     assertThat(mvc.get().uri(list).with(restaurant("the rival"))).hasStatusOk().bodyJson().isEqualTo("[]");
     assertThat(mvc.get().uri(list).with(consumer)).hasStatus(HttpStatus.FORBIDDEN);
+    // and it also does not help to guess the number
+    assertThat(mvc.get().uri("/orders/" + declined).with(restaurant)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(restaurant, "/orders/" + declined + "/cancel", "")).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(orders.isVisibleTo(Long.parseLong(declined), managerId)).isFalse();
+    assertThat(orders.isVisibleTo(Long.parseLong(declined), consumerId)).isTrue();
+    assertThat(orders.visibleTo(List.of(Long.valueOf(paid), Long.valueOf(declined)), managerId))
+        .containsExactly(Long.valueOf(paid));
   }
 
   @Test

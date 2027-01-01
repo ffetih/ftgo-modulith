@@ -9,7 +9,7 @@ The office wants numbers about orders, payments and deliveries. They are in thre
 
 == The decision
 
-`report` listens to the events and has one table, with one row for each order and a time for everything that has happened. All reports are simple queries on it.
+`report` listens to the events and has one table for them, with one row for each order and a time for everything that has happened. The reports are simple queries on it. A second small table remembers which statements are already announced.
 
 == What else was possible
 
@@ -21,4 +21,4 @@ The office wants numbers about orders, payments and deliveries. They are in thre
 
 * A report is never slow because of the orders, and the orders are never slow because of a report.
 * It is late by a moment, until the event is there.
-* The table had to be filled once from the other schemas, for the orders that were older. This stands in the migration, and only there.
+* The table had to be filled once from the other schemas, for the orders that were older. This stands in the migrations, and only there.

@@ -9,8 +9,10 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -53,6 +55,34 @@ class ProviderCallsTests {
     payment.charged(ChargeResult.PAID, Instant.now());
 
     calls.on(ChargeRequested.of(payment));
+
+    verifyNoInteractions(provider, results);
+  }
+
+  @Test
+  void takesNoMoneyWhenSomebodyCancelsWhileWeAnnounceIt() {
+    var before = new Payment(2, Money.of("21.50"), "card", "ada");
+    var after = new Payment(2, Money.of("21.50"), "card", "ada");
+    after.cancel();
+    after.opened("pi_2");
+    when(repository.findById(before.getId())).thenReturn(Optional.of(before));
+    when(provider.open(before.getId().toString(), before.getAmount())).thenReturn("pi_2");
+    when(results.opened(before.getId(), "pi_2")).thenReturn(after);
+    when(provider.close("pi_2")).thenReturn(ChargeResult.NOT_PAID);
+
+    calls.on(ChargeRequested.of(before));
+
+    verify(provider, never()).charge(any(), any());
+    verify(results).charged(before.getId(), ChargeResult.NOT_PAID);
+  }
+
+  @Test
+  void asksForARefundOnlyOnce() {
+    payment.charged(ChargeResult.PAID, Instant.now());
+    payment.cancel();
+    payment.refundRefused();
+
+    calls.on(new RefundRequested(payment.getId()));
 
     verifyNoInteractions(provider, results);
   }

@@ -1,5 +1,7 @@
 package io.github.ffetih.ftgo.order;
 
+import java.util.List;
+
 /** Where an order is. Only the order itself moves it from one state to the next. */
 public enum OrderState {
 
@@ -20,6 +22,9 @@ public enum OrderState {
   /** Waits for the courier. */
   READY,
 
-  CANCELLED
+  CANCELLED;
+
+  /** The restaurant does not hear of these, it has nothing to do with them. */
+  static final List<OrderState> NOT_PAID = List.of(AWAITING_PAYMENT, PAYMENT_DECLINED);
 
 }

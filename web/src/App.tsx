@@ -175,6 +175,7 @@ export function App() {
       if (route.name === 'restaurant') {
         return (
           <RestaurantDetailView
+            key={route.id}
             restaurantId={route.id}
             canOrder={false}
             consumer={null}
@@ -241,6 +242,7 @@ export function App() {
       if (route.name === 'order') {
         return (
           <OrderDetailView
+            key={route.id}
             orderId={route.id}
             onBackToOrders={() => navigate({ name: 'orders' })}
             onOpenRestaurant={(id) => navigate({ name: 'restaurant', id })}
@@ -260,6 +262,7 @@ export function App() {
       if (route.name === 'restaurant') {
         return (
           <RestaurantDetailView
+            key={route.id}
             restaurantId={route.id}
             canOrder={true}
             consumer={consumer}
@@ -299,6 +302,7 @@ export function App() {
     if (route.name === 'restaurant') {
       return (
         <RestaurantDetailView
+          key={route.id}
           restaurantId={route.id}
           canOrder={false}
           consumer={null}
@@ -324,7 +328,15 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <a href="#main-content" className="skip-link visually-hidden">
+      <a
+        href="#main-content"
+        className="skip-link visually-hidden"
+        onClick={(event) => {
+          // the address says which page it is, so this link must not change it
+          event.preventDefault()
+          document.getElementById('main-content')?.focus()
+        }}
+      >
         Skip to main content
       </a>
 
@@ -445,7 +457,7 @@ export function App() {
         </div>
       </header>
 
-      <main id="main-content" className="site-main">
+      <main id="main-content" tabIndex={-1} className="site-main">
         {loginFailed && (
           <InlineAlert
             kind="error"

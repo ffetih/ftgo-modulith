@@ -6,6 +6,7 @@ import { RatingBadge, useRatings } from '../components/Reviews'
 import { EmptyView, ErrorView, InlineAlert, LoadingView, OFFLINE_MESSAGE } from '../components/StateViews'
 import { formatAddress, formatMoney, formatTime } from '../format'
 import { StatementCard } from '../components/Statement'
+import { useInOrder } from '../hooks/useInOrder'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Address, MenuItem, Order, RestaurantWithMenu, Tracking } from '../types'
 
@@ -287,13 +288,17 @@ function KitchenBoard({ restaurant }: KitchenBoardProps) {
   const [busyOrderId, setBusyOrderId] = useState<number | null>(null)
   const [cancelTargetId, setCancelTargetId] = useState<number | null>(null)
 
+  const ask = useInOrder()
+
   const loadOrders = useCallback(
     async (options?: { silent?: boolean; signal?: AbortSignal }) => {
       if (!options?.silent) {
         setLoading(true)
       }
+      const isNew = ask()
       try {
         const list = await api.getRestaurantOrders(restaurant.id, options?.signal)
+        if (!isNew()) return
         setOrders(list)
         setError(null)
         setOffline(false)
@@ -306,7 +311,7 @@ function KitchenBoard({ restaurant }: KitchenBoardProps) {
             for (const item of trackings) {
               map[item.orderId] = item
             }
-            setTrackingByOrder(map)
+            if (isNew()) setTrackingByOrder(map)
           } catch {
             // Keep existing tracking snapshot if batch tracking briefly fails
           }
@@ -315,6 +320,7 @@ function KitchenBoard({ restaurant }: KitchenBoardProps) {
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
+        if (!isNew()) return
         const msg = err instanceof Error ? err.message : 'Could not load kitchen orders.'
         if (!options?.silent) {
           setError(msg)
@@ -327,7 +333,7 @@ function KitchenBoard({ restaurant }: KitchenBoardProps) {
         }
       }
     },
-    [restaurant.id],
+    [ask, restaurant.id],
   )
 
   useEffect(() => {
@@ -865,7 +871,7 @@ export function RestaurantView({ mode, onModeChange }: RestaurantViewProps) {
       {!loading && !error && selectedRestaurant && !openingNew && (
         <>
           {mode === 'kitchen' ? (
-            <KitchenBoard restaurant={selectedRestaurant} />
+            <KitchenBoard key={selectedRestaurant.id} restaurant={selectedRestaurant} />
           ) : (
             <>
               <MenuManager

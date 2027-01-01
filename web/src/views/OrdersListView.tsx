@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import { EmptyView, ErrorView, LoadingView } from '../components/StateViews'
 import { formatDateTime, formatMoney, ORDER_STATE_LABEL, STEP_LABEL } from '../format'
+import { useInOrder } from '../hooks/useInOrder'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Order, Tracking } from '../types'
 
@@ -16,11 +17,15 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const ask = useInOrder()
+
   // silent: the list stays on the page while it loads again, also when that does not work
   const load = useCallback(async (signal?: AbortSignal, silent = false) => {
     if (!silent) setLoading(true)
+    const isNew = ask()
     try {
       const orderList = await api.getOrders(signal)
+      if (!isNew()) return
       setOrders(orderList)
       setError(null)
 
@@ -34,7 +39,7 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
           for (const t of trackings) {
             map[t.orderId] = t
           }
-          setTrackingByOrder(map)
+          if (isNew()) setTrackingByOrder(map)
         } catch {
           // Order list is still usable even if batch tracking fails
         }
@@ -43,11 +48,12 @@ export function OrdersListView({ onOpenOrder, onBrowseRestaurants }: OrdersListV
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (!isNew()) return
       if (!silent) setError(err instanceof Error ? err.message : 'Could not load your orders.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()

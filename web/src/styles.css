@@ -1563,6 +1563,10 @@ legend {
   gap: 0.75rem;
 }
 
+main:focus {
+  outline: none;
+}
+
 .star-choice {
   border: 0;
   padding: 0;
@@ -1581,6 +1585,11 @@ legend {
   font-size: 2.2rem;
   line-height: 1;
   cursor: pointer;
+}
+
+/* here it is a button, so everybody has to see it */
+.star-row .star-empty {
+  color: var(--input-border);
 }
 
 /* the star is what you see, also while the button itself has the focus */

@@ -40,7 +40,13 @@ class TrackingStreams {
     stream.emitter.onCompletion(() -> remove(stream));
     stream.emitter.onTimeout(stream.emitter::complete);
     stream.emitter.onError(error -> remove(stream));
-    stream.sendPicture();
+    try {
+      stream.sendPicture();
+    } catch (RuntimeException e) {
+      // nobody gets this stream, so nobody would ever close it
+      remove(stream);
+      throw e;
+    }
     return stream.emitter;
   }
 
@@ -56,6 +62,7 @@ class TrackingStreams {
   }
 
   /** Something small from time to time. Without it, a proxy closes the stream, and we do not see who has gone. */
+  @Async
   @Scheduled(initialDelayString = "PT20S", fixedDelayString = "PT20S")
   public void keepAlive() {
     streams.values().forEach(all -> all.forEach(Stream::sendNothing));

@@ -24,7 +24,7 @@ Open http://localhost:8094 in two windows, one of them private:
 
 At http://localhost:8097 you see xref:traces.adoc[what happened inside] after each click.
 
-To see how alice confirms a payment at her bank, she orders with the card `pm_card_threeDSecure2Required`.
+To see how alice confirms a payment at her bank, she chooses "Card that asks for a confirmation (3-D Secure)".
 
 == Keep the data
 

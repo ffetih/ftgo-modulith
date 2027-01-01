@@ -296,21 +296,20 @@ export function RestaurantDetailView({
 
                       {canOrder && (
                         <div className="qty-controls">
-                          {qty === 0 ? (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => changeQty(item.id, 1)}
-                              aria-label={`Add ${item.name}`}
-                            >
-                              Add
-                            </button>
-                          ) : (
+                          {qty > 0 && (
                             <>
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-icon"
-                                onClick={() => changeQty(item.id, -1)}
+                                onClick={(event) => {
+                                  // this button goes with the last one, so the focus moves to "Add"
+                                  if (qty === 1) {
+                                    event.currentTarget.parentElement
+                                      ?.querySelector<HTMLButtonElement>('button:last-of-type')
+                                      ?.focus()
+                                  }
+                                  changeQty(item.id, -1)
+                                }}
                                 aria-label={`Remove one ${item.name}`}
                               >
                                 −
@@ -318,16 +317,17 @@ export function RestaurantDetailView({
                               <span className="qty-value" aria-live="polite">
                                 {qty}
                               </span>
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-icon"
-                                onClick={() => changeQty(item.id, 1)}
-                                aria-label={`Add one more ${item.name}`}
-                              >
-                                +
-                              </button>
                             </>
                           )}
+                          {/* always the same button, or the focus would be lost after the first one */}
+                          <button
+                            type="button"
+                            className={qty === 0 ? 'btn btn-secondary btn-sm' : 'btn btn-secondary btn-icon'}
+                            onClick={() => changeQty(item.id, 1)}
+                            aria-label={qty === 0 ? `Add ${item.name}` : `Add one more ${item.name}`}
+                          >
+                            {qty === 0 ? 'Add' : '+'}
+                          </button>
                         </div>
                       )}
                     </li>

@@ -25,7 +25,7 @@ Click on the picture to see it in full size. Each row at the top is one browser:
 . Alice has no kitchen and no office. A guest can read the menu, but not order.
 . The first one again on a phone, and no page is wider than the screen.
 
-Each test opens its own restaurant, so they can run again and again on the same database.
+Each test opens its own restaurant, so they can run again on the same database. But the first page shows only 100 restaurants. After ten times or so, start the application again, and the database is new.
 
 == Run it
 

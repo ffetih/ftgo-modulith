@@ -148,10 +148,12 @@ test('3. The card is refused: alice sees it and rita never sees the order', asyn
 
     await rita.page.reload()
     await expect(rita.page.getByRole('heading', { level: 1, name: 'Kitchen' })).toBeVisible()
+    await expect(rita.page.getByRole('button', { name: 'Open another restaurant' })).toBeVisible()
     const picker = rita.page.getByLabel('Restaurant')
     if (await picker.isVisible()) {
       await picker.selectOption({ label: restaurantName })
     }
+    await expect(rita.page.locator('#main-heading + p')).toContainText(restaurantName)
     await expect(rita.page.getByText('No active kitchen orders')).toBeVisible()
     await expect(rita.page.getByText(`Order #${orderId}`)).toHaveCount(0)
   } finally {

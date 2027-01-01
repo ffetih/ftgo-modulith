@@ -107,6 +107,10 @@ class Order {
     move("cancel", Set.of(OrderState.AWAITING_PAYMENT, OrderState.PLACED, OrderState.ACCEPTED), OrderState.CANCELLED);
   }
 
+  boolean isForTheRestaurant() {
+    return !OrderState.NOT_PAID.contains(state);
+  }
+
   private void move(String action, Set<OrderState> allowed, OrderState next) {
     if (!allowed.contains(state)) {
       throw new WrongOrderStateException(action, state);

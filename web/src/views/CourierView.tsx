@@ -3,6 +3,7 @@ import { api, ApiError } from '../api'
 import { ProfileSetupForm } from '../components/ProfileSetupForm'
 import { EmptyView, ErrorView, InlineAlert, LoadingView, OFFLINE_MESSAGE } from '../components/StateViews'
 import { formatAddress, formatTime } from '../format'
+import { useInOrder } from '../hooks/useInOrder'
 import { useVisibilityPolling } from '../hooks/usePolling'
 import type { Courier, Delivery } from '../types'
 
@@ -23,22 +24,28 @@ export function CourierView() {
   const [offline, setOffline] = useState(false)
   const [busyAction, setBusyAction] = useState<string | null>(null)
 
+  const ask = useInOrder()
+
   const loadAll = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
     if (!options?.silent) {
       setLoading(true)
       setError(null)
     }
+    const isNew = ask()
     try {
       const me = await api.getCourierMe(options?.signal)
+      if (!isNew()) return
       setCourier(me)
       setNeedsProfile(false)
 
       const list = await api.getDeliveries(options?.signal)
+      if (!isNew()) return
       setDeliveries(list)
       setError(null)
       setOffline(false)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
+      if (!isNew()) return
       if (err instanceof ApiError && err.status === 404) {
         setCourier(null)
         setNeedsProfile(true)
@@ -57,7 +64,7 @@ export function CourierView() {
         setLoading(false)
       }
     }
-  }, [])
+  }, [ask])
 
   useEffect(() => {
     const controller = new AbortController()

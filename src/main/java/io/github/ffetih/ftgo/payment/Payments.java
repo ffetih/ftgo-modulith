@@ -34,8 +34,12 @@ public class Payments {
     events.publishEvent(ChargeRequested.of(payment));
   }
 
-  /** Gives the money back, also when it is still on its way to us. */
-  public void cancel(long reference) {
+  /**
+   * Gives the money back, also when it is still on its way to us.
+   *
+   * @return false if there is nothing to cancel, because the payment was declined
+   */
+  public boolean cancel(long reference) {
     var payment = repository.findByReference(reference)
         .orElseThrow(() -> new IllegalArgumentException("There is no payment for " + reference));
     var before = payment.getState();
@@ -46,6 +50,7 @@ public class Payments {
       // close it at the provider, or the consumer could still confirm it
       events.publishEvent(ChargeRequested.of(payment));
     }
+    return before != PaymentState.DECLINED;
   }
 
 }

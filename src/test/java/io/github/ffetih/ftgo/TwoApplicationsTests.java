@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo;
 
+import io.github.ffetih.ftgo.payment.PaymentReceived;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -122,6 +123,26 @@ class TwoApplicationsTests {
 
     await().atMost(5, TimeUnit.SECONDS)
         .untilAsserted(() -> assertThat(lines).anyMatch(line -> line.contains("ACCEPTED")));
+  }
+
+  @Test
+  void endsWhatAStoppedApplicationHasLeft() {
+    var jdbc = first.getBean(JdbcClient.class);
+    jdbc.sql("""
+            insert into events.event_publication (id, listener_id, event_type, serialized_event, publication_date,
+              status, completion_attempts)
+            values (gen_random_uuid(), :listener, :type, '{"reference": 999999, "at": "2027-01-01T18:00:00Z"}',
+              now() - interval '2 minutes', 'PROCESSING', 1)""")
+        .param("listener",
+            "io.github.ffetih.ftgo.tracking.TrackingListener.on(" + PaymentReceived.class.getName() + ")")
+        .param("type", PaymentReceived.class.getName())
+        .update();
+
+    await().untilAsserted(() -> {
+      second.getBean(EventRetry.class).retry();
+      assertThat(jdbc.sql("select step from tracking.steps where order_id = 999999").query(String.class).list())
+          .containsExactly("PAID");
+    });
   }
 
   @Test

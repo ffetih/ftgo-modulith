@@ -1,7 +1,7 @@
 # The jar comes from "mvn package", so the image holds exactly what the tests have seen.
 FROM eclipse-temurin:25-jre AS layers
 WORKDIR /work
-COPY target/ftgo-modulith-*.jar application.jar
+COPY target/ftgo-modulith.jar application.jar
 RUN java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 FROM eclipse-temurin:25-jre

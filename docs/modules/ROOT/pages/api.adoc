@@ -3,7 +3,7 @@
 
 The same list, with a form to try each request, is at http://localhost:8094/swagger-ui.html while the application runs. Log in at the page first, and it works as this user.
 
-A mistake comes back as `application/problem+json`: `400` for a wrong question, `401` without a login, `403` with the wrong role, `404` for what is not there or not yours, and `409` when it is not possible in this state.
+When something is not possible, the status says why: `400` for a wrong question, `401` without a login, `403` with the wrong role, `404` for what is not there or not yours, `409` when it is not possible in this state, `422` for what we cannot sell or a wrong code, and `429` when it was too often. If there is more to say, it comes as `application/problem+json`.
 
 == The user
 

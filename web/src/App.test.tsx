@@ -652,6 +652,89 @@ describe('FTGO web application', () => {
     })
   })
 
+  it('keeps the newer order when an older answer comes late', async () => {
+    window.location.hash = '#/orders/7'
+    const late: ((answer: MockResponse) => void)[] = []
+    const order = (state: string) => ({
+      body: {
+        id: 7,
+        consumerId: 1,
+        restaurantId: 3,
+        restaurantName: 'Warm Hearth',
+        state,
+        deliveryAddress: { street1: '1 Main', city: 'Boston', zip: '02110' },
+        lines: [{ menuItemId: 'stew', name: 'Lentil Stew', price: 12, quantity: 1 }],
+        total: 12,
+        placedAt: '2026-01-01T12:00:00Z',
+        readyBy: null,
+      },
+    })
+    let loads = 0
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/orders/7') {
+        loads += 1
+        if (loads === 2) return new Promise<MockResponse>((resolve) => late.push(resolve))
+        return order(loads === 1 ? 'AWAITING_PAYMENT' : 'PREPARING')
+      }
+      return { status: 404 }
+    })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'Cancel order' })).toBeInTheDocument()
+    const step = (...steps: string[]) =>
+      act(async () =>
+        FakeEventSource.instances[0].emitTracking({
+          orderId: 7,
+          finished: false,
+          steps: steps.map((it) => ({ step: it, detail: null, at: '2026-01-01T12:00:01Z' })),
+        } as Tracking),
+      )
+
+    await step('RECEIVED')
+    await step('RECEIVED', 'PAID')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument())
+    await act(async () => late[0](order('ACCEPTED')))
+
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
+  })
+
+  it('works with the keyboard alone: the focus stays where it was, and the page too', async () => {
+    window.location.hash = '#/restaurants/3'
+    const user = userEvent.setup()
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'alice', roles: ['consumer'] } }
+      if (url === '/consumers/me') {
+        return { body: { id: 1, firstName: 'Alice', lastName: 'Ng', orderLimit: 100 } }
+      }
+      if (url === '/restaurants/3') {
+        return {
+          body: {
+            id: 3,
+            name: 'Warm Hearth',
+            address: { street1: '8 Elm St', city: 'Boston', zip: '02110' },
+            menu: [{ id: 'stew', name: 'Lentil Stew', price: 12 }],
+          },
+        }
+      }
+      return { body: [] }
+    })
+    render(<App />)
+
+    ;(await screen.findByRole('button', { name: 'Add Lentil Stew' })).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Add one more Lentil Stew' })).toHaveFocus()
+    screen.getByRole('button', { name: 'Remove one Lentil Stew' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Add Lentil Stew' })).toHaveFocus()
+
+    await user.click(screen.getByRole('link', { name: 'Skip to main content' }))
+    expect(screen.getByRole('main')).toHaveFocus()
+    expect(window.location.hash).toBe('#/restaurants/3')
+  })
+
   it('offers login on 401 without navigating away or wiping form input', async () => {
     const user = userEvent.setup()
     document.cookie = 'FTGO_CSRF=expired-csrf'
