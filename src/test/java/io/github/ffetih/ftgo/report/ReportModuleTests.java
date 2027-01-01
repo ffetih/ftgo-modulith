@@ -123,6 +123,23 @@ class ReportModuleTests {
   }
 
   @Test
+  void knowsHowLongTheFoodWaitsForACourier() {
+    delivered(1, 5, "Carl", Duration.ofMinutes(4), Duration.ofMinutes(20));
+    delivered(2, 5, "Carl", Duration.ofMinutes(8), Duration.ofMinutes(30));
+    delivered(3, 6, "Carl", Duration.ofMinutes(1), Duration.ofMinutes(10));
+    // still on the way
+    order(4, 7, "10.00", START);
+    repository.courierFound(4, 6, "Carl", START);
+    repository.happened(4, Moment.PICKED_UP, START);
+
+    // two people can have the same name
+    assertThat(repository.couriers(START))
+        .extracting(it -> it.courierId(), it -> it.delivered(), it -> it.foodWaitedMinutes().intValue(),
+            it -> it.onTheWayMinutes().intValue())
+        .containsExactly(tuple(5L, 2L, 6, 25), tuple(6L, 1L, 1, 10));
+  }
+
+  @Test
   void startsTheDayWhereTheReaderIs() {
     // in Istanbul it is already half past one in the new year
     order(1, 7, "10.00", Instant.parse("2026-12-31T22:30:00Z"));
@@ -193,7 +210,8 @@ class ReportModuleTests {
 
   @Test
   void isOnlyForTheOffice() {
-    for (var path : List.of("/reports/days", "/reports/restaurants", "/reports/open-orders", "/reports/problems")) {
+    for (var path : List.of("/reports/days", "/reports/restaurants", "/reports/couriers", "/reports/open-orders",
+        "/reports/problems")) {
       assertThat(mvc.get().uri(path)).as(path).hasStatus(HttpStatus.UNAUTHORIZED);
       assertThat(mvc.get().uri(path).with(consumer("ada"))).as(path).hasStatus(HttpStatus.FORBIDDEN);
       assertThat(mvc.get().uri(path).with(restaurant("rita"))).as(path).hasStatus(HttpStatus.FORBIDDEN);
@@ -288,6 +306,14 @@ class ReportModuleTests {
 
   private void order(long orderId, long restaurantId, String total, Instant at) {
     repository.received(orderId, restaurantId, "Restaurant " + restaurantId, Money.of(total), at);
+  }
+
+  private void delivered(long orderId, long courierId, String name, Duration waited, Duration onTheWay) {
+    order(orderId, 7, "10.00", START);
+    repository.courierFound(orderId, courierId, name, START);
+    repository.happened(orderId, Moment.READY, START);
+    repository.happened(orderId, Moment.PICKED_UP, START.plus(waited));
+    repository.happened(orderId, Moment.DELIVERED, START.plus(waited).plus(onTheWay));
   }
 
   private Tuple waiting(Duration later) {

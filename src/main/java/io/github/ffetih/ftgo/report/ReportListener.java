@@ -60,7 +60,7 @@ class ReportListener {
 
   @ApplicationModuleListener
   void on(DeliveryAssigned event) {
-    repository.happened(event.orderId(), Moment.COURIER_FOUND, event.at());
+    repository.courierFound(event.orderId(), event.courierId(), event.courierFirstName(), event.at());
   }
 
   @ApplicationModuleListener

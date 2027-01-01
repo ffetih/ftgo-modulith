@@ -971,6 +971,26 @@ describe('FTGO web application', () => {
       .toBe('/reports/restaurants/3/statement/mail?month=2026-12&zone=Europe%2FIstanbul')
   })
 
+  it('shows the couriers of the chosen days', async () => {
+    const user = userEvent.setup()
+    window.location.hash = '#/office'
+    installFakeFetch(({ url }) => {
+      if (url === '/me') return { body: { name: 'amy', roles: ['admin'] } }
+      if (url === '/reports/problems') return { body: { refusedRefunds: [], stuckEvents: [] } }
+      if (url.startsWith('/reports/couriers?days=7&')) {
+        return { body: [{ courierId: 5, name: 'Carl', delivered: 2, foodWaitedMinutes: 6, onTheWayMinutes: 25 }] }
+      }
+      return { body: [] }
+    })
+    render(<App />)
+    expect(await screen.findByText('Nothing was delivered in the last 30 days.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: '7 days' }))
+
+    const row = (await screen.findByRole('rowheader', { name: /Carl/ })).closest('tr')!
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2', '6 min', '25 min'])
+  })
+
   it('knows the months also in January', () => {
     expect(lastMonths(new Date(2027, 0, 31)).slice(0, 3)).toEqual(['2027-01', '2026-12', '2026-11'])
   })

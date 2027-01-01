@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { CourierReport } from '../components/CourierReport'
 import { RatingBadge, useRatings } from '../components/Reviews'
 import { lastMonths, MonthSelect, StatementLink } from '../components/Statement'
 import { StatementMails } from '../components/StatementMails'
@@ -851,6 +852,8 @@ function ReportsSection() {
           </div>
         )}
       </div>
+
+      <CourierReport days={range} />
     </section>
   )
 }

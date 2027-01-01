@@ -4,6 +4,7 @@ import type {
   Consumer,
   Contact,
   Courier,
+  CourierNumbers,
   DayReport,
   Delivery,
   Me,
@@ -307,6 +308,10 @@ export const api = {
       `/reports/restaurants?days=${days}&zone=${encodeURIComponent(zone)}`,
       { signal },
     )
+  },
+
+  getReportCouriers(days: number, zone = browserTimeZone(), signal?: AbortSignal): Promise<CourierNumbers[]> {
+    return request<CourierNumbers[]>(`/reports/couriers?days=${days}&zone=${encodeURIComponent(zone)}`, { signal })
   },
 
   getOpenOrders(signal?: AbortSignal): Promise<OpenOrder[]> {

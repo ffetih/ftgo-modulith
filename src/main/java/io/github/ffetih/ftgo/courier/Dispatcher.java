@@ -119,7 +119,8 @@ class Dispatcher {
       delivery.get().assignTo(courier.get().getId());
       courier.get().takeDelivery();
       events.publishEvent(
-          new DeliveryAssigned(delivery.get().getOrderId(), courier.get().getFirstName(), Instant.now()));
+          new DeliveryAssigned(delivery.get().getOrderId(), courier.get().getId(), courier.get().getFirstName(),
+              Instant.now()));
     }
   }
 

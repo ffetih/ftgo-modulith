@@ -103,6 +103,9 @@ class FtgoApplicationTests {
     await().untilAsserted(() -> assertThat(mvc.get().uri("/reports/restaurants").with(admin("amy"))).bodyJson()
         .isLenientlyEqualTo("""
             [{"name": "Ocakbasi", "numbers": {"orders": 1, "delivered": 1, "revenue": 9.00}}]"""));
+    await().untilAsserted(() -> assertThat(mvc.get().uri("/reports/couriers").with(admin("amy"))).bodyJson()
+        .isLenientlyEqualTo("""
+            [{"courierId": %s, "name": "Can", "delivered": 1}]""".formatted(id(courier))));
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("ocakbasi"))).hasStatusOk();
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);

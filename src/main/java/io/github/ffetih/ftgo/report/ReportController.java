@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.report;
 
+import io.github.ffetih.ftgo.report.ReportRepository.CourierNumbers;
 import io.github.ffetih.ftgo.report.ReportRepository.Day;
 import io.github.ffetih.ftgo.report.ReportRepository.RefusedRefund;
 import io.github.ffetih.ftgo.report.ReportRepository.RestaurantNumbers;
@@ -57,6 +58,16 @@ class ReportController {
       @RequestParam(name = "zone", defaultValue = "UTC") String zone) {
     var place = TimeZones.named(zone);
     return repository.restaurants(LocalDate.now(place).minusDays(days - 1).atStartOfDay(place).toInstant());
+  }
+
+  @Operation(summary = "What each courier has brought in the last days, and how fast")
+  @GetMapping("/couriers")
+  @PreAuthorize("hasRole('admin')")
+  List<CourierNumbers> couriers(
+      @RequestParam(name = "days", defaultValue = "30") @Min(1) @Max(90) int days,
+      @RequestParam(name = "zone", defaultValue = "UTC") String zone) {
+    var place = TimeZones.named(zone);
+    return repository.couriers(LocalDate.now(place).minusDays(days - 1).atStartOfDay(place).toInstant());
   }
 
   @Operation(summary = "The orders that have not ended yet, and for whom they wait")

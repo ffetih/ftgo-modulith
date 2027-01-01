@@ -216,3 +216,11 @@ export type StatementMail = {
   sentAt: string | null
   problem: string | null
 }
+
+export type CourierNumbers = {
+  courierId: number
+  name: string
+  delivered: number
+  foodWaitedMinutes: number | null
+  onTheWayMinutes: number | null
+}

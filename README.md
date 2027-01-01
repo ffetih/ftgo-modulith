@@ -122,6 +122,7 @@ the business.
 | `GET /reviews/ratings?restaurant=1&restaurant=2` | everybody | the averages |
 | `GET /reports/days?days=14&zone=Europe/Istanbul` | admin | orders, revenue and time to the door, for each day |
 | `GET /reports/restaurants?days=30` | admin | the same for each restaurant |
+| `GET /reports/couriers?days=30` | admin | what each courier has brought, and how long the food waited |
 | `GET /reports/restaurants/{id}/statement?month=2026-12` | admin, its restaurant | what it has earned in a month, as PDF |
 | `POST /reports/restaurants/{id}/statement/mail?month=2026-12` | admin, its restaurant | sends it, also again |
 | `GET /reports/open-orders` | admin | for whom each order waits, and if it is late |

@@ -57,6 +57,19 @@ class ReportRepository {
         .update();
   }
 
+  void courierFound(long orderId, long courierId, String name, Instant at) {
+    jdbc.sql("""
+            insert into reports.orders (order_id, courier_id, courier_name, courier_found_at)
+            values (:orderId, :courierId, :name, :at)
+            on conflict (order_id) do update set courier_id = excluded.courier_id,
+              courier_name = excluded.courier_name, courier_found_at = excluded.courier_found_at""")
+        .param("orderId", orderId)
+        .param("courierId", courierId)
+        .param("name", name)
+        .param("at", utc(at))
+        .update();
+  }
+
   void happened(long orderId, Moment moment, Instant at) {
     jdbc.sql("""
             insert into reports.orders (order_id, %1$s) values (:orderId, :at)
@@ -94,6 +107,23 @@ class ReportRepository {
         .param("from", utc(from))
         .query((row, number) ->
             new RestaurantNumbers(row.getLong("restaurant_id"), row.getString("name"), numbers(row)))
+        .list();
+  }
+
+  /** Who has brought the most first. */
+  List<CourierNumbers> couriers(Instant from) {
+    return jdbc.sql("""
+            select courier_id, max(courier_name) as name, count(*) as delivered,
+              round(avg(extract(epoch from picked_up_at - ready_at)) / 60) as food_waited,
+              round(avg(extract(epoch from delivered_at - picked_up_at)) / 60) as on_the_way
+            from reports.orders
+            where received_at >= :from and delivered_at is not null and courier_id is not null
+            group by courier_id
+            order by delivered desc, courier_id
+            limit 100""")
+        .param("from", utc(from))
+        .query((row, number) -> new CourierNumbers(row.getLong("courier_id"), row.getString("name"),
+            row.getLong("delivered"), row.getBigDecimal("food_waited"), row.getBigDecimal("on_the_way")))
         .list();
   }
 
@@ -216,6 +246,14 @@ class ReportRepository {
   }
 
   record RestaurantNumbers(long restaurantId, String name, Numbers numbers) {
+  }
+
+  /**
+   * @param foodWaitedMinutes from "the food is ready" to "I have it", on average
+   * @param onTheWayMinutes   from there to the door
+   */
+  record CourierNumbers(long courierId, String name, long delivered, BigDecimal foodWaitedMinutes,
+      BigDecimal onTheWayMinutes) {
   }
 
   /** Only orders that are paid and not cancelled, the same as in "revenue". */
