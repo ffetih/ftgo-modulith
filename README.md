@@ -73,6 +73,7 @@ The [documentation](https://ffetih.github.io/ftgo-modulith) tells the rest:
 - [Login and rights](https://ffetih.github.io/ftgo-modulith/architecture/login.html)
 - [Settings and problems](https://ffetih.github.io/ftgo-modulith/operations.html)
 - [Where the time goes](https://ffetih.github.io/ftgo-modulith/traces.html), one order in Jaeger
+- [Three people in a browser](https://ffetih.github.io/ftgo-modulith/browser-tests.html), tested with Playwright
 - [All requests](https://ffetih.github.io/ftgo-modulith/api.html), and with a form to try them at
   http://localhost:8094/swagger-ui.html
 - [On Kubernetes](https://ffetih.github.io/ftgo-modulith/kubernetes.html), twice and with Argo CD

@@ -1,0 +1,52 @@
+= Three people in a browser
+:description: Playwright plays alice, rita and carl at the same time, and shows each step afterwards.
+
+An order needs three people: alice pays, rita cooks, carl brings it. Each of them looks at another page, and a click of one has to change the page of the other. The tests in Java cannot see this. So https://playwright.dev[Playwright] opens a real browser for each of them, and clicks.
+
+image::browser-trace.png["rita gets the order of alice, in the trace of Playwright",link=_images/browser-trace.png]
+
+Click on the picture to see it in full size. Each row at the top is one browser: rita, alice, carl, and at the end a guest who reads the review. Below is the page of rita in the moment when the order arrives. Playwright has marked what it was waiting for.
+
+== What the picture tells
+
+*The page of alice is never loaded again.* She pays, and then only rita and carl click. Her page still goes from "Payment confirmed" to "Delivered", because the server tells it xref:decisions/0006-server-sent-events.adoc[each step].
+
+*Most of the time nothing happens.* The test needs 7 seconds, and for 4.3 of them it waits for rita to see the order. Her kitchen asks the server only every 5 seconds. This is enough for a kitchen, and the picture shows what it costs.
+
+*Nobody has written how long to wait.* The test says "the order is in the column New", and Playwright looks until it is true. A fixed time would be too short on a slow computer, and too long on all others.
+
+== The seven tests
+
+. The way of an order, from the payment to the review.
+. The bank asks back: once alice says yes, once no.
+. The card is refused, and rita never sees the order.
+. Alice cancels and gets her money back.
+. Rita confirms her mail address with the code from the mail, and gets a statement.
+. Alice has no kitchen and no office. A guest can read the menu, but not order.
+. The first one again on a phone, and no page is wider than the screen.
+
+Each test opens its own restaurant, so they can run again and again on the same database.
+
+== Run it
+
+[source,sh]
+----
+mvn spring-boot:test-run           # and in another terminal:
+
+cd web
+npx playwright install chromium    # once
+npm run e2e
+----
+
+== Look at each step
+
+[source,sh]
+----
+npx playwright test --ui-host=127.0.0.1 --ui-port=9323
+----
+
+Open http://localhost:9323, start a test, and go over the rows at the top with the mouse. Here it is the page of alice, just after she has paid:
+
+image::browser-tests.png["The tests in Playwright, with the page of alice",link=_images/browser-tests.png]
+
+When a test fails, Playwright keeps all of this by itself, also on GitHub: the run has it as the file `playwright-report`. To keep it when everything is fine, add `--trace on`, and open it with `npx playwright show-report`.
