@@ -6,6 +6,8 @@
     "build": "node check.mjs && antora --log-failure-level=warn antora-playbook.yml"
   },
   "devDependencies": {
+    "@antora/lunr-extension": "1.0.0-alpha.13",
+    "@highlightjs/cdn-assets": "11.13.0",
     "antora": "3.2.3",
     "mermaid": "12.4.1"
   }

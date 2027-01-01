@@ -3,16 +3,25 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>{{{detag (or page.title "Not found")}}} · {{{site.title}}}</title>
     {{#with page.description}}<meta name="description" content="{{{detag this}}}">{{/with}}
     {{#with page.canonicalUrl}}<link rel="canonical" href="{{{this}}}">{{/with}}
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{{detag (or page.title site.title)}}}">
+    {{#with page.description}}<meta property="og:description" content="{{{detag this}}}">{{/with}}
+    {{#with page.canonicalUrl}}<meta property="og:url" content="{{{this}}}">{{/with}}
+    <meta property="og:image" content="{{{site.url}}}/_images/kitchen.png">
     <link rel="stylesheet" href="{{{uiRootPath}}}/css/site.css">
   </head>
-  <body>
+  <body data-site-root="{{{siteRootPath}}}" data-ui-root="{{{uiRootPath}}}">
     <a class="skip" href="#content">Skip to the text</a>
     <header>
       <a class="brand" href="{{{siteRootPath}}}/index.html">{{{site.title}}} <span>docs</span></a>
-      <a href="https://github.com/ffetih/ftgo-modulith">GitHub</a>
+      <div class="header-links">
+        <button type="button" class="search-trigger" hidden>Search <kbd aria-hidden="true">/</kbd></button>
+        <a href="https://github.com/ffetih/ftgo-modulith">GitHub</a>
+      </div>
     </header>
     <div class="columns">
       <details class="menu" open>
@@ -24,16 +33,23 @@
       <main id="content">
         <article class="doc">
           {{#with page.title}}<h1>{{{this}}}</h1>{{/with}}
-          {{{or page.contents "<p>There is no such page. Look at the list of all pages.</p>"}}}
+          {{{or page.contents "<p>There is no such page. Start at the overview.</p>"}}}
         </article>
+        {{#with page.editUrl}}
+        <p class="edit-page"><a href="{{{this}}}">Change this page on GitHub</a></p>
+        {{/with}}
         {{#if (or page.previous page.next)}}
         <nav class="pages" aria-label="Next and previous page">
-          {{#with page.previous}}<a rel="prev" href="{{{relativize ./url}}}">← {{{./content}}}</a>{{/with}}
-          {{#with page.next}}<a rel="next" href="{{{relativize ./url}}}">{{{./content}}} →</a>{{/with}}
+          {{#with page.previous}}<a rel="prev" href="{{{relativize ./url}}}"><span>Previous</span><strong>← {{{./content}}}</strong></a>{{/with}}
+          {{#with page.next}}<a rel="next" href="{{{relativize ./url}}}"><span>Next</span><strong>{{{./content}}} →</strong></a>{{/with}}
         </nav>
         {{/if}}
       </main>
+      <aside class="toc" hidden>
+        <nav aria-label="On this page"></nav>
+      </aside>
     </div>
+    <script src="{{{uiRootPath}}}/js/highlight.min.js"></script>
     <script src="{{{uiRootPath}}}/js/site.js"></script>
     {{#if page.attributes.diagrams}}
     <script src="{{{uiRootPath}}}/js/mermaid.min.js"></script>
