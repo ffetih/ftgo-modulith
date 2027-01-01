@@ -43,6 +43,7 @@ fi
 create roles '{"name":"consumer","description":"Orders food"}' "role consumer"
 create roles '{"name":"restaurant","description":"Runs a restaurant"}' "role restaurant"
 create roles '{"name":"courier","description":"Brings the food"}' "role courier"
+create roles '{"name":"admin","description":"Sees the reports"}' "role admin"
 
 id_of() {
   curl -fsS "$API/users?search=$1" -H "Authorization: Bearer $TOKEN" |
@@ -70,3 +71,4 @@ user bob Bob consumer
 user rita Rita restaurant
 user ron Ron restaurant
 user carl Carl courier
+user amy Amy admin

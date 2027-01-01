@@ -52,7 +52,8 @@ class OrderService {
     consumers.checkOrder(consumerId, order.getTotal());
     repository.save(order);
     payments.request(order.getId(), order.getTotal(), cardToken, userId);
-    events.publishEvent(new OrderReceived(order.getId(), restaurant.name(), order.getPlacedAt()));
+    events.publishEvent(new OrderReceived(order.getId(), order.getRestaurantId(), restaurant.name(), order.getTotal(),
+        order.getPlacedAt()));
     return order;
   }
 

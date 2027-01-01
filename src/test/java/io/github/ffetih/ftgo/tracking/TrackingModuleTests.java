@@ -11,6 +11,7 @@ import io.github.ffetih.ftgo.payment.PaymentCancelled;
 import io.github.ffetih.ftgo.payment.PaymentReceived;
 import io.github.ffetih.ftgo.payment.PaymentRefundRefused;
 import io.github.ffetih.ftgo.payment.PaymentRefunded;
+import io.github.ffetih.ftgo.shared.Money;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,7 +92,7 @@ class TrackingModuleTests {
     publish(new PaymentReceived(1, START.plusSeconds(5)));
     waitForSteps(1, Step.PAID);
 
-    publish(new OrderReceived(1, "Ocakbasi", START));
+    publish(new OrderReceived(1, 7, "Ocakbasi", Money.of("21.50"), START));
 
     waitForSteps(1, Step.RECEIVED, Step.PAID);
   }
@@ -172,11 +173,11 @@ class TrackingModuleTests {
     await().untilAsserted(() -> assertThat(pictures).hasSize(1));
     assertThat(pictures.getFirst()).contains("\"steps\":[]");
 
-    publish(new OrderReceived(1, "Ocakbasi", START));
+    publish(new OrderReceived(1, 7, "Ocakbasi", Money.of("21.50"), START));
     await().untilAsserted(() -> assertThat(pictures.getLast()).contains("Ocakbasi"));
 
     // another order is not our business
-    publish(new OrderReceived(2, "Pizzeria", START));
+    publish(new OrderReceived(2, 8, "Pizzeria", Money.of("9.00"), START));
     waitForSteps(2, Step.RECEIVED);
 
     addWayToTheCourier();
@@ -191,7 +192,7 @@ class TrackingModuleTests {
 
   @Test
   void tellsEverythingToABrowserThatComesLate() throws Exception {
-    publish(new OrderReceived(1, "Ocakbasi", START));
+    publish(new OrderReceived(1, 7, "Ocakbasi", Money.of("21.50"), START));
     addWayToTheCourier();
     publish(new DeliveryPickedUp(1, START.plusSeconds(1700)));
     publish(new DeliveryArrived(1, START.plusSeconds(1800)));

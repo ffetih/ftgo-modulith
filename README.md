@@ -46,6 +46,7 @@ The page is in `web/` (React). To work on it, keep the application running, and 
 | `courier` | who delivers, and when | `order` |
 | `tracking` | what the consumer sees while waiting | `order`, `payment`, `courier` |
 | `review` | how it was, after the food has arrived | `order`, `courier` |
+| `report` | what the office sees: numbers, open orders, problems | `order`, `payment`, `courier` |
 
 ```mermaid
 flowchart LR
@@ -58,11 +59,14 @@ flowchart LR
   tracking -. listens .-> courier
   review -. asks .-> order
   review -. listens .-> courier
+  report -. listens .-> order
+  report -. listens .-> payment
+  report -. listens .-> courier
 ```
 
-There is never an arrow back, so `order` does not know that couriers exist. `review` came last, and it shows what that is
-good for: it has its own tables and only listens, and the only change in another module was one new
-question to `order`, "from which restaurant is this order of mine?".
+There is never an arrow back, so `order` does not know that couriers exist. `review` and `report` came last, and they
+show what that is good for: they have their own tables and only listen. Both needed one small change in `order`: a
+question, "from which restaurant is this order of mine?", and an event that also says the restaurant and the total.
 
 Every request, with a form to try it, is at http://localhost:8094/swagger-ui.html. Log in at the page first, and it works
 as this user.
@@ -109,6 +113,11 @@ the business.
 | `GET /reviews/{orderId}` | the same consumer | the own review |
 | `GET /reviews?restaurantId=1` | everybody | the newest reviews, without names |
 | `GET /reviews/ratings?restaurant=1&restaurant=2` | everybody | the averages |
+| `GET /reports/days?days=14&zone=Europe/Istanbul` | admin | orders, revenue and time to the door, for each day |
+| `GET /reports/restaurants?days=30` | admin | the same for each restaurant |
+| `GET /reports/open-orders` | admin | for whom each order waits, and if it is late |
+| `GET /reports/problems` | admin | refused refunds, and events that no listener could handle |
+| `POST /reports/refused-refunds/{orderId}/done` | admin | somebody has taken care of it |
 
 ## Who may do what
 
@@ -116,7 +125,7 @@ Every request needs a login at an OpenID Connect provider. We know only the addr
 decide:
 
 1. **The token**: is it from our issuer, for our client, and still good? `SecurityConfiguration` checks it for all.
-2. **The role**: `consumer`, `restaurant` or `courier`. It stands next to every endpoint, and a test finds one without it.
+2. **The role**: `consumer`, `restaurant`, `courier` or `admin`. It stands next to every endpoint, and a test finds one without it.
 3. **The owner**: is this my order? Only the module knows this. Somebody else's order is `404` and not `403`, so nobody
    learns which numbers exist.
 
@@ -179,7 +188,7 @@ Some banks want to hear from the consumer that it is really him (3-D Secure):
 
 Some answers never change, for example that the amount is too small. Then we do not ask again: the payment is `DECLINED`.
 When Stripe does not give money back, because the bank already argues about it, the payment is `REFUND_REFUSED`. That is
-work for a person. It is an error in the log, and the consumer sees it at the order.
+work for a person. An admin finds it under `GET /reports/problems`, and the consumer sees it at the order.
 
 There are three providers:
 

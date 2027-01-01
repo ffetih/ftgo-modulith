@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
 
+import static io.github.ffetih.ftgo.TestUsers.admin;
 import static io.github.ffetih.ftgo.TestUsers.consumer;
 import static io.github.ffetih.ftgo.TestUsers.courier;
 import static io.github.ffetih.ftgo.TestUsers.restaurant;
@@ -39,7 +40,7 @@ class FtgoApplicationTests {
   @Test
   void givesEveryModuleItsOwnSchema() {
     assertThat(jdbc.sql("select schema_name from information_schema.schemata").query(String.class).list())
-        .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking", "reviews");
+        .contains("consumers", "restaurants", "payments", "orders", "couriers", "tracking", "reviews", "reports");
   }
 
   @Test
@@ -92,6 +93,9 @@ class FtgoApplicationTests {
     assertThat(mvc.get().uri("/reviews/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/reviews/ratings?restaurant=" + id(restaurant)))
         .bodyJson().extractingPath("$[0].average").isEqualTo(5.0);
+    await().untilAsserted(() -> assertThat(mvc.get().uri("/reports/restaurants").with(admin("amy"))).bodyJson()
+        .isLenientlyEqualTo("""
+            [{"name": "Ocakbasi", "numbers": {"orders": 1, "delivered": 1, "revenue": 9.00}}]"""));
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("ocakbasi"))).hasStatusOk();
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(restaurant("rival"))).hasStatus(HttpStatus.NOT_FOUND);
     assertThat(mvc.get().uri("/tracking/" + id(order)).with(consumer("other"))).hasStatus(HttpStatus.NOT_FOUND);

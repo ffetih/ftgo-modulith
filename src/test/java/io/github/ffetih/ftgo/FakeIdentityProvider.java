@@ -42,7 +42,8 @@ public class FakeIdentityProvider implements AutoCloseable {
 
   /** The same people as in scripts/identity-provider/setup.sh. */
   private static final List<Login> PEOPLE = List.of(new Login("alice", "consumer"), new Login("bob", "consumer"),
-      new Login("rita", "restaurant"), new Login("ron", "restaurant"), new Login("carl", "courier"));
+      new Login("rita", "restaurant"), new Login("ron", "restaurant"), new Login("carl", "courier"),
+      new Login("amy", "admin"));
 
   private final HttpServer server;
 

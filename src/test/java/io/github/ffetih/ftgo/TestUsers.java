@@ -23,6 +23,10 @@ public final class TestUsers {
     return user(userId, "courier");
   }
 
+  public static RequestPostProcessor admin(String userId) {
+    return user(userId, "admin");
+  }
+
   private static RequestPostProcessor user(String userId, String role) {
     return jwt().jwt(token -> token.subject(userId)).authorities(new SimpleGrantedAuthority("ROLE_" + role));
   }
