@@ -1,0 +1,45 @@
+= Login and rights
+:description: Who may do what, and why the browser never sees a token.
+:page-diagrams: mermaid
+
+== Three questions
+
+. *The token*: is it from our issuer, for our client, and still good? `SecurityConfiguration` asks this for all requests.
+. *The role*: `consumer`, `restaurant`, `courier` or `admin`. It stands next to every endpoint, and a test finds one without it.
+. *The owner*: is this my order? Only the module knows this. Somebody else's order is `404` and not `403`, so nobody learns which numbers exist.
+
+== Two ways in
+
+[cols="1,2,2"]
+|===
+|Who |What it sends |Where the token is
+
+|A program |the token, with every request |in the program
+|A browser |a session cookie that no script can read |on the server, the browser never sees it
+|===
+
+After that the rules are the same.
+
+[.mermaid]
+....
+sequenceDiagram
+  actor alice
+  participant FTGO
+  participant IdP as Identity provider
+  alice->>FTGO: log in
+  FTGO-->>alice: go to the identity provider
+  alice->>IdP: name and password
+  IdP-->>alice: back to FTGO, with a code
+  alice->>FTGO: here is the code
+  FTGO->>IdP: code and our secret
+  IdP-->>FTGO: tokens, they stay here
+  FTGO-->>alice: a session cookie
+....
+
+A browser also sends its cookie when another page asks for it. So every change needs a second value, which only our own pages can read (CSRF). A request with a token does not need this.
+
+The roles are read at the login and stay as they are until the session ends, 30 minutes after the last request.
+
+== The identity provider
+
+The issuer is a tenant of https://ffetih.github.io/identity-provider[identity-provider], which manages the users and their roles. FTGO knows only its address, and needs nothing from Keycloak, which is behind it. xref:decisions/0005-only-the-issuer.adoc[Why]

@@ -1,0 +1,23 @@
+= 6. Server-sent events
+:description: How the page of an order changes by itself.
+
+Accepted, 31 December 2026
+
+== The question
+
+The consumer waits for the food and wants to see every step. How does the page get it?
+
+== The decision
+
+Server-sent events: one request stays open, and the server writes into it. It always writes the whole story of the order, and not only the news.
+
+== What else was possible
+
+* *Ask again every few seconds.* Simple, and we do it for the lists of the restaurant and the courier. For one order that somebody looks at all the time, it is slow and makes many requests.
+* *WebSocket.* It goes in both directions, but the consumer has nothing to say. It also needs more work for the login and for a proxy.
+
+== What follows
+
+* The browser connects again by itself, and misses nothing because it gets the whole story.
+* A cookie works with it, a token only in programs.
+* The open requests are in the memory of one application. Before a second one can run, they have to tell each other what is new. PostgreSQL can do this with `LISTEN` and `NOTIFY`.

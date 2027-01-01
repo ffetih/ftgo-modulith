@@ -1,0 +1,64 @@
+= Money
+:description: How FTGO pays, what happens without an answer, and how 3-D Secure works.
+:page-diagrams: mermaid
+
+The payment provider is not in our transaction, so the order waits for it:
+
+. `POST /orders` saves the order and the wish for a payment together, and answers `AWAITING_PAYMENT`.
+. After that, and without a transaction, `payment` asks the provider.
+. The answer comes as an event. The order is then `PLACED` or `PAYMENT_DECLINED`.
+
+== When nobody answers
+
+We do not know then if the provider has the money. To ask again could take it twice. So there are two steps:
+
+. Announce the charge, and save the id that the provider gives us. No money moves yet.
+. Take the money for this id.
+
+After a lost answer we ask what became of this id. When somebody cancels in the meantime, we wait for the answer and give the money back.
+
+Some answers never change, for example that the amount is too small. Then we do not ask again, and the payment is `DECLINED`.
+
+== When the bank wants to hear it from the consumer
+
+Some banks ask the consumer if it is really him. This is 3-D Secure.
+
+[.mermaid]
+....
+sequenceDiagram
+  actor alice
+  participant FTGO
+  participant Stripe
+  participant Bank
+  FTGO->>Stripe: take the money
+  Stripe-->>FTGO: the bank has a question
+  FTGO-->>alice: please go to your bank
+  alice->>Bank: yes, it is me
+  par whoever is first
+    Bank-->>alice: back to FTGO
+    alice->>FTGO: here I am again
+  and
+    Stripe->>FTGO: webhook, something has changed
+  end
+  FTGO->>Stripe: what is the state?
+  Stripe-->>FTGO: paid
+....
+
+Both messages can be forged, late or lost. So they only tell us to ask Stripe, and only that answer counts.
+
+After 15 minutes without an answer we close the payment. If the consumer was faster, we find it here at the latest.
+
+== When money does not go back
+
+Sometimes Stripe refuses a refund, because the bank already argues about the payment. The payment is then `REFUND_REFUSED`. We do not ask again, this is work for a person. An admin finds it under "Problems", and the consumer sees it at the order.
+
+== Three providers
+
+[cols="2,3,3"]
+|===
+|Provider |How to start |Cards
+
+|Demo, inside the application |`mvn spring-boot:run` |all are fine, only `declined` is not
+|A small fake of Stripe, over HTTP |`mvn spring-boot:test-run` |as with Stripe
+|Stripe, with your test key |`+STRIPE_SECRET_KEY=sk_test_... mvn spring-boot:run+` |`pm_card_visa`, `pm_card_visa_chargeDeclined`, `pm_card_threeDSecure2Required` and https://docs.stripe.com/testing[others]
+|===

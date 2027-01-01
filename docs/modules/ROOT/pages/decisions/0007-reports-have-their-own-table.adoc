@@ -1,0 +1,24 @@
+= 7. Reports have their own table
+:description: Why the office does not read the tables of the other modules.
+
+Accepted, 1 January 2027
+
+== The question
+
+The office wants numbers about orders, payments and deliveries. They are in three schemas. One big query could bring them together.
+
+== The decision
+
+`report` listens to the events and has one table, with one row for each order and a time for everything that has happened. All reports are simple queries on it.
+
+== What else was possible
+
+* *One query over all schemas.* Then `report` depends on the tables of everybody, and no module can change its tables any more.
+* *Ask the modules for lists.* Each of them would then have to know what a report needs.
+* *Superset or another tool.* It is good for questions that nobody has thought of. But it cannot do the work of the office, for example "I have taken care of it". It can come later, and may then read only this schema.
+
+== What follows
+
+* A report is never slow because of the orders, and the orders are never slow because of a report.
+* It is late by a moment, until the event is there.
+* The table had to be filled once from the other schemas, for the orders that were older. This stands in the migration, and only there.

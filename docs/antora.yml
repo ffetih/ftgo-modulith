@@ -1,0 +1,6 @@
+name: ROOT
+title: FTGO as a modular monolith
+version: ~
+start_page: index.adoc
+nav:
+  - modules/ROOT/nav.adoc

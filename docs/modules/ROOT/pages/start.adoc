@@ -1,0 +1,88 @@
+= Start it
+:description: Run FTGO on your computer in a few minutes.
+
+You need Java 25, Maven and Docker. Maven brings its own Node.js for the page.
+
+[source,sh]
+----
+mvn spring-boot:test-run
+----
+
+This starts everything that the application needs: PostgreSQL, a small fake of Stripe, a login where you click on a name, and a mailbox. It forgets all data when you stop it.
+
+== A first order
+
+Open http://localhost:8094 in two windows, one of them private:
+
+. *rita* opens a restaurant with a menu.
+. *alice* orders something and stays on the page of her order.
+. *rita* accepts it and cooks. The page of alice changes by itself.
+. *carl* starts to work and brings the food.
+. *alice* says how it was, and everybody sees it at the restaurant.
+. *rita* writes her mail address under "Menu" and sends herself the statement. It arrives at http://localhost:8096.
+. *amy* sees all of it in the office.
+
+To see how alice confirms a payment at her bank, she orders with the card `pm_card_threeDSecure2Required`.
+
+== Keep the data
+
+[source,sh]
+----
+docker compose up -d      # PostgreSQL and the mailbox, at http://localhost:8025
+mvn spring-boot:run
+----
+
+This needs a real login, see below.
+
+== With the real identity provider
+
+The login comes from a tenant of https://ffetih.github.io/identity-provider[identity-provider].
+
+[source,sh]
+----
+TENANT_SECRET=... scripts/identity-provider/setup.sh   # once: our clients, the roles, and who has them
+
+set -a; . ./.env; set +a                               # the issuer and our secret, setup.sh wrote them
+mvn spring-boot:run
+----
+
+`setup.sh` uses only the Tenant API. It has no password of Keycloak.
+
+To try the rights with real tokens:
+
+[source,sh]
+----
+export ALICE=$(scripts/identity-provider/login.py)     # the same for BOB and RITA
+scripts/identity-provider/try.sh
+----
+
+== With the real Stripe
+
+[source,sh]
+----
+STRIPE_SECRET_KEY=sk_test_... mvn spring-boot:run
+----
+
+Only a test key works. A live key is refused at the start.
+
+For the webhooks, run `stripe listen --all-snapshot --forward-to localhost:8094/payments/webhooks/stripe`, and give the secret that it prints to the application as `STRIPE_WEBHOOK_SECRET`. It also works without webhooks.
+
+== Work on the page
+
+The page is in `web/`. Keep the application running, and in another terminal:
+
+[source,sh]
+----
+cd web && npm run dev
+----
+
+It is then on port 5173, and only with the fake login.
+
+== Run the tests
+
+[source,sh]
+----
+mvn verify
+----
+
+The tests use a real PostgreSQL and a real mail server in containers. Each module also has its own tests, which start only this module.

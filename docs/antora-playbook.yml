@@ -1,0 +1,24 @@
+# npm ci && npm run build, and open build/site/index.html
+site:
+  title: FTGO
+  url: https://ffetih.github.io/ftgo-modulith
+  start_page: ROOT:index.adoc
+content:
+  sources:
+    - url: ./..
+      branches: HEAD
+      start_path: docs
+ui:
+  # our own, so the build needs nothing from another server
+  bundle:
+    url: ./ui
+  supplemental_files:
+    - path: js/mermaid.min.js
+      contents: ./node_modules/mermaid/dist/mermaid.min.js
+asciidoc:
+  attributes:
+    page-pagination: ''
+    sectanchors: ''
+output:
+  clean: true
+  dir: build/site

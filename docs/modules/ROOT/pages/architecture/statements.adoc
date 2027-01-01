@@ -1,0 +1,38 @@
+= Statements and mails
+:description: What a restaurant has earned in a month, as PDF and by mail.
+:page-diagrams: mermaid
+
+A restaurant can download what it has earned in a month. All orders count that are paid and not cancelled.
+
+image::statement.png[A statement with the revenue, the number of orders and a list of all orders]
+
+== The PDF
+
+https://github.com/Jaspersoft/jasperreports[JasperReports] draws it. The design is in `src/main/resources/reports/statement.jrxml`, and can be opened with Jaspersoft Studio 7.
+
+Jasper usually compiles Java code for a report. Here every expression in the file is only a name, and the texts come ready from `StatementPdf`. So nothing has to be compiled, and the application needs no compiler.
+
+== By mail
+
+A restaurant that has told us its mail address gets the statement after the end of each month.
+
+[.mermaid]
+....
+flowchart LR
+  A["report<br/>looks every hour:<br/>is a month over?"] -- StatementReady --> B["notification<br/>saves the mail"]
+  B --> C["gets the PDF<br/>from report"]
+  C --> D[mail server]
+  D -- taken --> E[SENT]
+  D -- not now --> F[try again]
+  F --> C
+  D -- wrong address --> G[REFUSED<br/>an admin sees it]
+....
+
+* `report` says "ready" once for each restaurant and month. It looks every hour, so it does not matter if the application was down on the first day.
+* It waits for the first noon of the new month. An order from the last evening can still be cancelled in the night.
+* The event says only which restaurant and which month. The file itself is not in it.
+* If we do not hear the answer of the mail server, the mail can come twice. Both have the same `Message-ID`, so a mailbox can see that.
+
+An admin and the restaurant itself can send a statement again at any time.
+
+WARNING: We do not check if the address belongs to the restaurant. Before real people use this, it needs a mail with a link to confirm it.

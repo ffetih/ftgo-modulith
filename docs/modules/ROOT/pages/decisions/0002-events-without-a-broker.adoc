@@ -1,0 +1,28 @@
+= 2. Events without Kafka
+:description: Why the events stay in PostgreSQL, and when Kafka would come.
+
+Accepted, 31 December 2026
+
+== The question
+
+The modules talk with events, and no event may get lost. Do we need Kafka, and Debezium to bring the events there?
+
+== The decision
+
+No. The events are in a table of our database, saved together with what they tell about. Spring Modulith calls the listeners, and `EventRetry` tries again what has failed.
+
+== What else was possible
+
+* *Kafka.* It helps when other applications listen, or when somebody wants to read old events again. Here all listeners are in the same application.
+* *Debezium.* It reads the outbox from the log of the database. It helps when the code cannot be changed, or when to ask the table is too slow.
+* *Events only in memory.* Simple, but a stop at the wrong moment loses them.
+
+== What follows
+
+* Nothing more to run than PostgreSQL.
+* A listener has to be ready for the same event twice. With Kafka this would be the same.
+* Old events cannot be read again, because we delete what is done. A new module starts with what it finds in the tables.
+
+== When this changes
+
+When the first module becomes its own service. The best candidate is `notification`. Spring Modulith can then send an event to Kafka with `@Externalized`, and the table stays as the outbox. Debezium is not needed for that.

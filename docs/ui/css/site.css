@@ -1,0 +1,103 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf7f1, #161311);
+  --surface: light-dark(#fff, #211d1a);
+  --subtle: light-dark(#f3ece3, #2c2622);
+  --text: light-dark(#221d18, #f2ece5);
+  --muted: light-dark(#655b51, #b5aa9f);
+  --border: light-dark(#ddd5cb, #40372f);
+  --link: light-dark(#a03a12, #f3a27f);
+  font: 1rem/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+a { color: var(--link); text-underline-offset: 0.15em; }
+:focus-visible { outline: 3px solid light-dark(#0f56b3, #8cc2ff); outline-offset: 2px; }
+
+.skip { position: absolute; left: -99rem; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; padding: 0.5rem 1rem; background: var(--surface); }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { color: var(--text); font-size: 1.15rem; font-weight: 700; text-decoration: none; }
+.brand span { color: var(--muted); font-weight: 400; }
+
+.columns {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 2.5rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.menu { align-self: start; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.menu summary { display: none; }
+.menu ul { margin: 0; padding: 0; list-style: none; }
+.menu li li { margin-left: 0; }
+.menu li > span {
+  display: block;
+  margin: 1.1rem 0.7rem 0.3rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.menu a { display: block; padding: 0.35rem 0.7rem; border-radius: 8px; color: var(--text); text-decoration: none; }
+.menu a:hover { background: var(--subtle); }
+.menu a[aria-current] { background: var(--subtle); color: var(--link); font-weight: 600; }
+
+.doc { max-width: 50rem; overflow-wrap: break-word; }
+.doc h1 { margin: 0 0 1rem; font-size: 2rem; line-height: 1.2; text-wrap: balance; }
+.doc h2 { margin: 2.4rem 0 0.7rem; font-size: 1.4rem; line-height: 1.3; }
+.doc h3 { margin: 1.8rem 0 0.5rem; font-size: 1.1rem; }
+.doc .anchor { position: absolute; margin-left: -1.1rem; width: 1.1rem; text-decoration: none; }
+.doc :is(h2, h3):hover .anchor::before { content: '#'; opacity: 0.6; }
+.doc p { margin: 0.8rem 0; }
+.doc :is(ul, ol) { padding-left: 1.4rem; }
+.doc li > p { margin: 0.3rem 0; }
+.doc img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 12px; }
+.doc :is(.imageblock, .scroll, .listingblock) { margin: 1.2rem 0; }
+.doc .title { color: var(--muted); font-size: 0.9rem; }
+
+.doc code { padding: 0.1em 0.3em; background: var(--subtle); border-radius: 5px; font-size: 0.88em; }
+.doc pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  line-height: 1.5;
+}
+.doc pre code { padding: 0; background: none; }
+
+.doc table { width: 100%; border-collapse: collapse; }
+.doc :is(th, td) { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.doc thead th { background: var(--subtle); font-size: 0.9rem; }
+.doc td > p { margin: 0; }
+/* a wide table scrolls, and not the page */
+.doc .scroll { overflow-x: auto; }
+
+.doc .admonitionblock { margin: 1.2rem 0; padding: 0.3rem 1rem; background: var(--subtle); border-radius: 12px; }
+.doc .admonitionblock table, .doc .admonitionblock td { width: auto; border: 0; }
+.doc .admonitionblock .icon i::before { content: attr(title) ':'; font-style: normal; font-weight: 700; }
+
+.diagram { margin: 1.2rem 0; padding: 1rem; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; text-align: center; }
+/* small letters help nobody, so it scrolls on a phone */
+.diagram svg { min-width: 36rem; }
+
+.pages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; max-width: 50rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.pages [rel='next'] { margin-left: auto; }
+
+@media (max-width: 60rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; }
+  .menu { position: static; max-height: none; padding: 0.6rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .menu summary { display: list-item; cursor: pointer; font-weight: 600; }
+}

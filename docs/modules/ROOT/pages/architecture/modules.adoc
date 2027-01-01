@@ -1,0 +1,58 @@
+= The modules
+:description: Which modules there are, and which of them may use which.
+:page-diagrams: mermaid
+
+A module is a package. What is directly in the package and `public` is for the others, and all the rest is private. Each module also has its own schema in the database.
+
+[#modules,cols="1,3,2"]
+|===
+|Module |What it knows |May use
+
+|`consumer` |who orders |nothing
+|`restaurant` |restaurants and menus |nothing
+|`payment` |money, and the payment provider |nothing
+|`order` |the order and its states |`consumer`, `restaurant`, `payment`
+|`courier` |who delivers, and when |`order`
+|`tracking` |what the consumer sees while waiting |`order`, `payment`, `courier`
+|`review` |how it was, after the food has arrived |`order`, `courier`
+|`report` |what the office sees, and the statements |`order`, `payment`, `courier`, `restaurant`
+|`notification` |mails, and if they have arrived |`report`, `restaurant`
+|===
+
+`shared` is the only package that every module may use. It holds two small values, `Money` and `Address`, and no rules of the business.
+
+[.mermaid]
+....
+flowchart BT
+  order --> consumer
+  order --> restaurant
+  order --> payment
+  courier --> order
+  tracking --> order
+  tracking --> payment
+  tracking --> courier
+  review --> order
+  review --> courier
+  report --> order
+  report --> payment
+  report --> courier
+  report --> restaurant
+  notification --> report
+  notification --> restaurant
+....
+
+A line goes to the module that is used. `order` calls the three above it. The modules below it mostly listen to events.
+
+== There is no way back
+
+`order` does not know that couriers exist. It says "accepted", and `courier` looks for somebody. So a new module that only listens needs almost no change in the old ones.
+
+`review`, `report` and `notification` came last, and they show if this is true. `order` needed one new question, "from which restaurant is this order of mine?", and one event that says a little more. `restaurant` got a field for the mail address.
+
+== Who checks it
+
+Each module writes in its `package-info.java` what it may use. `ModularityTests` reads the code and fails when somebody uses more, or something private. The build of this site also compares the table above with these files.
+
+== Money is not an order
+
+`payment` does not know what an order is. It gets a number, an amount and a card. That is why it can stand alone, and why `order` may use it but not the other way round.

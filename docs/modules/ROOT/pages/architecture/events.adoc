@@ -1,0 +1,65 @@
+= Events
+:description: How modules tell each other what has happened, and why no event gets lost.
+:page-diagrams: mermaid
+
+== Call or event?
+
+A module *calls* another one when it needs the answer now. `order` asks `restaurant` for the prices.
+
+A module *publishes an event* when others may want to know, and it does not care who.
+
+== No event gets lost
+
+[.mermaid]
+....
+flowchart LR
+  subgraph one transaction
+    A[save the order] --- B[save the event]
+  end
+  B --> C[the listener works<br/>in its own transaction]
+  C -- it worked --> D[delete the event]
+  C -- it failed --> E[keep it, try again<br/>about every 30 seconds]
+  E --> C
+....
+
+The order and its event are saved together. If the application stops in this moment, both are there or none of them. This is the _transactional outbox_ pattern, and Spring Modulith brings it. The table is `events.event_publication`.
+
+An event without a result after one minute counts as failed, for example because the application was stopped in the middle. `EventRetry` sends it again.
+
+== What a listener has to be ready for
+
+*An event can come twice.* The listener worked, but the application stopped before the event was deleted. So each listener looks if it has done this already. Often the key of the table does that: one delivery for one order.
+
+*An event can come late.* "Delivered" can be there before "on the way". So the events carry their time, and each one changes only its own fields.
+
+== Talk to the world outside
+
+A bank or a mail server is not in our transaction. Here two steps help, in `payment` and in `notification`:
+
+. Save what we want, and an event for ourselves, together.
+. After that, and without a transaction, talk to the other side. If it does not work, the event comes again.
+
+A slow server then never keeps a connection of the database busy.
+
+== All events
+
+[cols="2,1,2"]
+|===
+|Event |From |Who listens
+
+|`OrderReceived` |`order` |`tracking`, `report`
+|`OrderAccepted` |`order` |`courier`, `tracking`, `report`
+|`OrderPreparationStarted` |`order` |`tracking`
+|`OrderReady` |`order` |`courier`, `tracking`, `report`
+|`OrderCancelled` |`order` |`courier`, `tracking`, `report`
+|`PaymentReceived` |`payment` |`order`, `tracking`, `report`
+|`PaymentDeclined` |`payment` |`order`, `tracking`, `report`
+|`PaymentConfirmationNeeded` |`payment` |`tracking`
+|`PaymentCancelled` |`payment` |`tracking`
+|`PaymentRefunded` |`payment` |`tracking`
+|`PaymentRefundRefused` |`payment` |`tracking`, `report`
+|`DeliveryAssigned` |`courier` |`tracking`, `report`
+|`DeliveryPickedUp` |`courier` |`tracking`, `report`
+|`DeliveryArrived` |`courier` |`tracking`, `review`, `report`
+|`StatementReady` |`report` |`notification`
+|===

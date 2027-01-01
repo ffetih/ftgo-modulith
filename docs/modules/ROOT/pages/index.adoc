@@ -1,0 +1,35 @@
+= FTGO as a modular monolith
+:description: A food delivery application as one Spring Boot application with separate modules.
+
+A small food delivery application: order, pay, cook, deliver. It is one application with one database, but with modules that really are separate. A test checks that.
+
+image::kitchen.png[The kitchen of a restaurant with new, accepted, cooking and ready orders]
+
+== Who uses it
+
+[cols="1,3"]
+|===
+|Role |What they do
+
+|`consumer` |orders, pays, watches the order live, and says how it was
+|`restaurant` |has a menu, accepts orders and cooks, and gets a statement each month
+|`courier` |brings the food
+|`admin` |sees the numbers, the late orders and the problems
+|===
+
+image::order-and-courier.png[The live order of the consumer, and the same delivery for the courier,560]
+
+image::office.png[The office with two problems, the numbers of today and two open orders]
+
+== What is interesting in it
+
+* *The modules are separate*, although it is one application. xref:architecture/modules.adoc[How that works]
+* *No event gets lost*, and there is no Kafka. xref:architecture/events.adoc[How that works]
+* *No money gets lost*, also when the payment provider does not answer. xref:architecture/money.adoc[How that works]
+* *The browser never sees a token.* xref:architecture/login.adoc[How that works]
+
+== Where it comes from
+
+The domain is from the book _Microservices Patterns_ by Chris Richardson and its https://github.com/microservices-patterns/ftgo-monolith[ftgo-monolith]. The code here is new. The same domain as microservices is in https://github.com/ffetih/ftgo-application[ftgo-application].
+
+It uses Java 25, Spring Boot 4, Spring Modulith, PostgreSQL and React.

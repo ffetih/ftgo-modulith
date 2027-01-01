@@ -1,0 +1,24 @@
+= 1. One application with modules
+:description: Why FTGO is not made of microservices.
+
+Accepted, 31 December 2026
+
+== The question
+
+The same domain exists as microservices, in https://github.com/ffetih/ftgo-application[ftgo-application]. Each service there has its own database, and a saga brings an order through all of them. What do we lose if we do not split it?
+
+== The decision
+
+One application and one database, with modules that Spring Modulith checks. Each module has its own package and its own schema. There are no foreign keys from one schema to another.
+
+== What else was possible
+
+* *Microservices.* They help when teams want to release alone, or when one part needs much more power. Here there is one team and little traffic.
+* *One application without borders.* It is fast at the start, but after some time everything uses everything.
+
+== What follows
+
+* A cancelled order is one transaction and not a saga.
+* One thing to start, to watch and to release.
+* A mistake in one module can stop all of them.
+* A module can still become a service later. Its tables are already separate, and the others only hear its events.

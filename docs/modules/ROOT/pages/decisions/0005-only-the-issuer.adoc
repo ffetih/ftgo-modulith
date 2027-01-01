@@ -1,0 +1,23 @@
+= 5. We know only the issuer
+:description: Why FTGO does not use anything of Keycloak directly.
+
+Accepted, 1 January 2027
+
+== The question
+
+The users are in Keycloak, behind https://ffetih.github.io/identity-provider[identity-provider]. What may FTGO know about that?
+
+== The decision
+
+Only the address of the issuer, the name of our client and its secret. We use OpenID Connect and nothing that only Keycloak has. The setup uses the Tenant API of identity-provider.
+
+== What else was possible
+
+* *The library of Keycloak, or its Admin API.* Then FTGO has the rights of an administrator, and cannot change to another provider.
+* *Our own users and passwords.* Then we have to do everything that the provider does already.
+
+== What follows
+
+* The fake login of the tests is small, because it only has to speak OpenID Connect.
+* The name of a user in a token is its number at the issuer. We save this number, and not the mail address.
+* The roles are at a place that Keycloak has chosen in the token. This one line would change with another provider.

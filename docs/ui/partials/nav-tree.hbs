@@ -1,0 +1,11 @@
+{{#if items.length}}
+<ul>
+  {{#each items}}
+  <li>
+    {{#if ./url}}<a href="{{{relativize ./url}}}"{{#if (same ./url @root.page.url)}} aria-current="page"{{/if}}>{{{./content}}}</a>
+    {{else}}<span>{{{./content}}}</span>{{/if}}
+    {{> nav-tree items=./items}}
+  </li>
+  {{/each}}
+</ul>
+{{/if}}

@@ -1,0 +1,23 @@
+= 8. JasperReports for the PDF
+:description: How we draw the statement, and what the library brings with it.
+
+Accepted, 1 January 2027
+
+== The question
+
+A restaurant wants its statement as a file that it can keep and print.
+
+== The decision
+
+JasperReports, inside of the application. The file with the design contains no Java code, only names.
+
+== What else was possible
+
+* *Draw with a PDF library.* Less to bring along, but every line has to be calculated by hand, and a change of the design is a change of the code.
+* *Make a page and print it with a browser.* The result is nice, but a whole browser has to run on the server.
+
+== What follows
+
+* Somebody who does not program can change the design, with Jaspersoft Studio.
+* The library is big. It also brings its own version of Jackson, and with it Spring would answer in XML when somebody asks for it. `JsonOnly` turns this off, and a test checks it.
+* A mistake in the file stops the application at the start, and not at the end of the month.

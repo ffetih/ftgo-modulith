@@ -1,0 +1,12 @@
+{
+  "name": "ftgo-modulith-docs",
+  "private": true,
+  "description": "Builds the documentation site with Antora",
+  "scripts": {
+    "build": "node check.mjs && antora --log-failure-level=warn antora-playbook.yml"
+  },
+  "devDependencies": {
+    "antora": "3.2.3",
+    "mermaid": "12.4.1"
+  }
+}

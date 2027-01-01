@@ -1,0 +1,23 @@
+= 3. Ask the bank outside of the transaction
+:description: Why an order first waits for its payment.
+
+Accepted, 31 December 2026
+
+== The question
+
+`POST /orders` could ask the payment provider and answer with the result. This is easy to use. But the provider can be slow, or its answer can get lost after it has taken the money.
+
+== The decision
+
+The order is saved first, and waits in `AWAITING_PAYMENT`. The provider is asked after that, without a transaction. The charge has two steps, so after a lost answer we can ask what became of it.
+
+== What else was possible
+
+* *Ask inside of the transaction.* A slow provider then keeps a connection of the database busy. And when the transaction fails at the end, the money is gone but there is no order.
+* *Ask before we save.* If we stop in between, we do not even know that we wanted money.
+
+== What follows
+
+* We never take money twice, and we never forget money that we have.
+* The consumer needs a page that changes by itself. This is one reason for xref:decisions/0006-server-sent-events.adoc[server-sent events].
+* A payment has ten states. Most of them are about what we do not know yet.

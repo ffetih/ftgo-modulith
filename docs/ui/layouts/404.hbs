@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{{detag (or page.title "Not found")}}} · {{{site.title}}}</title>
+    {{#with page.description}}<meta name="description" content="{{{detag this}}}">{{/with}}
+    {{#with page.canonicalUrl}}<link rel="canonical" href="{{{this}}}">{{/with}}
+    <link rel="stylesheet" href="{{{uiRootPath}}}/css/site.css">
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the text</a>
+    <header>
+      <a class="brand" href="{{{siteRootPath}}}/index.html">{{{site.title}}} <span>docs</span></a>
+      <a href="https://github.com/ffetih/ftgo-modulith">GitHub</a>
+    </header>
+    <div class="columns">
+      <details class="menu" open>
+        <summary>All pages</summary>
+        <nav aria-label="Pages">
+          {{#each page.navigation}}{{> nav-tree items=./items}}{{/each}}
+        </nav>
+      </details>
+      <main id="content">
+        <article class="doc">
+          {{#with page.title}}<h1>{{{this}}}</h1>{{/with}}
+          {{{or page.contents "<p>There is no such page. Look at the list of all pages.</p>"}}}
+        </article>
+        {{#if (or page.previous page.next)}}
+        <nav class="pages" aria-label="Next and previous page">
+          {{#with page.previous}}<a rel="prev" href="{{{relativize ./url}}}">← {{{./content}}}</a>{{/with}}
+          {{#with page.next}}<a rel="next" href="{{{relativize ./url}}}">{{{./content}}} →</a>{{/with}}
+        </nav>
+        {{/if}}
+      </main>
+    </div>
+    <script src="{{{uiRootPath}}}/js/site.js"></script>
+    {{#if page.attributes.diagrams}}
+    <script src="{{{uiRootPath}}}/js/mermaid.min.js"></script>
+    <script>drawDiagrams()</script>
+    {{/if}}
+  </body>
+</html>

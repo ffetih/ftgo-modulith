@@ -1,0 +1,82 @@
+= Settings and problems
+:description: What can be set, and what to do when something is stuck.
+
+== Settings
+
+All of them are environment variables. The values in the table work with `compose.yaml`.
+
+[#settings,cols="2,2,3"]
+|===
+|Variable |Without it |What it is
+
+|`DB_URL` |`jdbc:postgresql://localhost:5433/ftgo` |the database
+|`DB_USERNAME`, `DB_PASSWORD` |`ftgo` |
+|`FTGO_ISSUER` |`http://id.localtest.me:8080/realms/ftgo` |who gives us the tokens
+|`FTGO_CLIENT_SECRET` |empty |for the login in the browser
+|`STRIPE_SECRET_KEY` |empty: the demo provider |only a test key works
+|`STRIPE_WEBHOOK_SECRET` |empty |without it we find the answer later
+|`MAIL_HOST`, `MAIL_PORT` |`localhost`, `1025` |the mail server
+|`MAIL_USERNAME`, `MAIL_PASSWORD` |empty |
+|`MAIL_FROM` |`FTGO <statements@ftgo.example>` |who writes the mails
+|`FTGO_TIME_ZONE` |`Europe/Istanbul` |where a month ends for the statements
+|===
+
+A secret never belongs into a file of the repository. `.env` is not in Git.
+
+== Ports
+
+[cols="1,3"]
+|===
+|Port |What
+
+|8094 |the application, its page and `/swagger-ui.html`
+|8095 |the fake login, only with `test-run`
+|8096 |the mailbox, only with `test-run`
+|5433, 1025, 8025 |PostgreSQL and the mailbox of `compose.yaml`
+|5173 |the page while you work on it
+|===
+
+== An event is stuck
+
+An admin sees it under "Problems", with the listener and the number of attempts. We try again by ourselves, about every 30 seconds. If it does not go away:
+
+. Look in the log for the name of the listener, the reason stands there.
+. Repair the reason. The next attempt then works, and the event disappears.
+
+The same in the database:
+
+[source,sql]
+----
+select event_type, listener_id, publication_date, completion_attempts
+from events.event_publication
+order by publication_date;
+----
+
+What is done is deleted. So a row that is older than a minute is a problem.
+
+== A refund was refused
+
+The bank did not give the money back, often because it already argues about this payment.
+
+. Look at the payment at Stripe.
+. Give the money back in another way, or wait for the decision of the bank.
+. Click on "I have taken care of it". This sends no money, it only takes the order from the list.
+
+== A statement did not arrive
+
+Under "Statements by mail" an admin sees each one:
+
+[cols="1,3"]
+|===
+|State |What to do
+
+|On its way |the mail server does not answer, we try again
+|Wrong address |the restaurant has to change it, then "Try again"
+|No address |the restaurant has not given one
+|===
+
+== What it cannot do yet
+
+*Run twice at the same time.* The sessions and the live pages are in the memory of one application. With two of them, a user would have to log in again and again, and would miss changes. This comes next.
+
+*Confirm a mail address.* See xref:architecture/statements.adoc[Statements and mails].

@@ -1,0 +1,62 @@
+= The way of an order
+:description: What happens from the click to the door, and in which state the order is.
+:page-diagrams: mermaid
+
+== When all goes well
+
+[.mermaid]
+....
+sequenceDiagram
+  actor alice
+  participant order
+  participant payment
+  actor rita
+  participant courier
+  actor carl
+  alice->>order: I want this
+  order->>payment: 24 dollars, please
+  order-->>alice: wait for the payment
+  payment-)order: PaymentReceived
+  rita->>order: accept, ready in 30 minutes
+  order-)courier: OrderAccepted
+  courier->>carl: a delivery for you
+  rita->>order: the food is ready
+  order-)courier: OrderReady
+  carl->>courier: I have it
+  carl->>courier: it is there
+....
+
+A thin arrow is a request, somebody waits for the answer. An open one is an event.
+
+`tracking` and `report` hear all these events too. They are not in the picture, because nobody waits for them.
+
+== The states
+
+[.mermaid]
+....
+stateDiagram-v2
+  [*] --> AWAITING_PAYMENT
+  AWAITING_PAYMENT --> PLACED: paid
+  AWAITING_PAYMENT --> PAYMENT_DECLINED: the bank says no
+  PLACED --> ACCEPTED: the restaurant takes it
+  ACCEPTED --> PREPARING: the kitchen starts
+  PREPARING --> READY: the kitchen is done
+  AWAITING_PAYMENT --> CANCELLED
+  PLACED --> CANCELLED
+  ACCEPTED --> CANCELLED
+  READY --> [*]
+....
+
+Only the order itself moves from one state to the next. A wrong step is a `409`.
+
+After `PREPARING` nobody can cancel, because the food is already on the fire. What happens after `READY` is the business of `courier`, and the order does not know it.
+
+== Who gets the delivery
+
+The courier who is free for the longest time. When nobody is free, the delivery waits, and the next one who starts to work or becomes free gets it. Only one decision is made at a time, so two deliveries never get the same courier.
+
+== The live page
+
+The page of an order changes by itself. `tracking` writes down each step that it hears, and sends the whole story after every change. So a browser that was away for a moment misses nothing.
+
+The steps can arrive in any order, and they carry the time when they happened. The stream stays open until all steps are there.

@@ -1,0 +1,21 @@
+* xref:index.adoc[Overview]
+* xref:start.adoc[Start it]
+* How it works
+** xref:architecture/modules.adoc[The modules]
+** xref:architecture/order-journey.adoc[The way of an order]
+** xref:architecture/events.adoc[Events]
+** xref:architecture/money.adoc[Money]
+** xref:architecture/login.adoc[Login and rights]
+** xref:architecture/statements.adoc[Statements and mails]
+* Look it up
+** xref:api.adoc[All requests]
+** xref:operations.adoc[Settings and problems]
+* Why it is like this
+** xref:decisions/0001-one-application.adoc[1. One application with modules]
+** xref:decisions/0002-events-without-a-broker.adoc[2. Events without Kafka]
+** xref:decisions/0003-provider-outside-of-the-transaction.adoc[3. Ask the bank outside of the transaction]
+** xref:decisions/0004-login-on-the-server.adoc[4. Login on the server]
+** xref:decisions/0005-only-the-issuer.adoc[5. We know only the issuer]
+** xref:decisions/0006-server-sent-events.adoc[6. Server-sent events]
+** xref:decisions/0007-reports-have-their-own-table.adoc[7. Reports have their own table]
+** xref:decisions/0008-jasperreports.adoc[8. JasperReports for the PDF]

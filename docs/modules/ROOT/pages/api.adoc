@@ -1,0 +1,125 @@
+= All requests
+:description: What the application can be asked, by whom, and what it answers.
+
+The same list, with a form to try each request, is at http://localhost:8094/swagger-ui.html while the application runs. Log in at the page first, and it works as this user.
+
+A mistake comes back as `application/problem+json`: `400` for a wrong question, `401` without a login, `403` with the wrong role, `404` for what is not there or not yours, and `409` when it is not possible in this state.
+
+== The user
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`GET /me` |everybody with a login |the name and the roles
+|===
+
+== Consumers
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`POST /consumers` |consumer |becomes a consumer
+|`GET /consumers/me` |consumer |`404` before that
+|`+GET /consumers/{id}+` |the same consumer |
+|===
+
+== Restaurants
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`POST /restaurants` |restaurant |a new restaurant with its menu
+|`GET /restaurants` |everybody |all restaurants, without the menus
+|`GET /restaurants/mine` |restaurant |the own ones, with the menus
+|`+GET /restaurants/{id}+` |everybody |one restaurant with its menu
+|`+PUT /restaurants/{id}/menu+` |its owner |a new menu in place of the old one
+|`+GET /restaurants/{id}/contact+` |its owner |where the statements go, nobody else sees it
+|`+PUT /restaurants/{id}/contact+` |its owner |change it, or `null` for no mails
+|===
+
+== Orders
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`POST /orders` |consumer |a new order, with the prices of the menu
+|`GET /orders` |consumer |the own orders, the newest first
+|`GET /orders?restaurantId=1` |its restaurant |the paid orders for the kitchen
+|`+GET /orders/{id}+` |its consumer, its restaurant |
+|`+POST /orders/{id}/accept+` |its restaurant |takes it, and says when it will be ready
+|`+POST /orders/{id}/preparing+` |its restaurant |the kitchen starts
+|`+POST /orders/{id}/ready+` |its restaurant |the kitchen is done
+|`+POST /orders/{id}/cancel+` |its consumer, its restaurant |until the kitchen starts, the money goes back
+|===
+
+== Payments
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`+GET /payments/{orderId}+` |who pays |
+|`GET /payments/return` |everybody |here the browser comes back from the bank
+|`POST /payments/webhooks/stripe` |Stripe |something has changed, with a signature
+|===
+
+== Couriers and deliveries
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`POST /couriers` |courier |becomes a courier
+|`GET /couriers/me` |courier |`404` before that
+|`+GET /couriers/{id}+` |the same courier |
+|`+POST /couriers/{id}/on-duty+` |the same courier |starts to work, and gets the next waiting delivery
+|`+POST /couriers/{id}/off-duty+` |the same courier |stops to work, not possible with a delivery
+|`GET /deliveries` |courier |the own deliveries, the newest first
+|`+GET /deliveries/{orderId}+` |its courier |
+|`+POST /deliveries/{orderId}/picked-up+` |its courier |possible when the kitchen is done
+|`+POST /deliveries/{orderId}/delivered+` |its courier |the consumer has it, the courier is free again
+|===
+
+== Tracking
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`GET /tracking?order=1&order=2` |consumer and restaurant |many at once, without those of others
+|`+GET /tracking/{orderId}+` |consumer and restaurant of the order |all that has happened with it
+|`+GET /tracking/{orderId}/stream+` |the same |and again after every change (server-sent events)
+|===
+
+== Reviews
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`POST /reviews` |consumer |one for each own order, after it has arrived
+|`+GET /reviews/{orderId}+` |the same consumer |the own review
+|`GET /reviews?restaurantId=1` |everybody |the newest reviews, without names
+|`GET /reviews/ratings?restaurant=1&restaurant=2` |everybody |the averages
+|===
+
+== The office
+
+[cols="3,1,3"]
+|===
+|Request |Who |What it does
+
+|`GET /reports/days?days=14&zone=Europe/Istanbul` |admin |orders, revenue and time to the door, for each day
+|`GET /reports/restaurants?days=30` |admin |the same for each restaurant
+|`GET /reports/couriers?days=30` |admin |what each courier has brought, and how long the food waited
+|`+GET /reports/restaurants/{id}/statement?month=2026-12+` |admin, its restaurant |what it has earned in a month, as PDF
+|`+POST /reports/restaurants/{id}/statement/mail?month=2026-12+` |admin, its restaurant |sends it, also again
+|`GET /reports/open-orders` |admin |for whom each order waits, and if it is late
+|`GET /reports/problems` |admin |refused refunds, and events that no listener could handle
+|`+POST /reports/refused-refunds/{orderId}/done+` |admin |somebody has taken care of it
+|`GET /notifications/statement-mails` |admin |the newest mails, and if they have arrived
+|===
