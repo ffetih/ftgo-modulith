@@ -13,4 +13,4 @@ images:
   # the version that runs: a commit that the build has made an image of
   - name: ftgo-modulith
     newName: ghcr.io/ffetih/ftgo-modulith
-    newTag: a3f6a1538a56e2939a8ff61bd3e98fe6ebe5e9cd
+    newTag: 093218550734068168f53f90d4240d4e54072c1e
