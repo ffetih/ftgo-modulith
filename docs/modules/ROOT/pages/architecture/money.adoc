@@ -23,6 +23,8 @@ Some answers never change, for example that the amount is too small. Then we do 
 
 Some banks ask the consumer if it is really him. This is 3-D Secure.
 
+image::bank.png[The order of alice waits until she has confirmed it at her bank]
+
 [.mermaid]
 ....
 sequenceDiagram

@@ -87,6 +87,10 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.pas
 kubectl -n argocd port-forward svc/argocd-server 8443:443
 ----
 
+image::argocd.png[What Argo CD has made from deploy: services, PostgreSQL, the mailbox, and FTGO with two pods]
+
+Old versions stay there without pods. The one with two pods is the one that runs.
+
 == A new version
 
 Every commit on `main` that changes the application becomes an image, when all tests are green. Its tag is the commit. It runs only when somebody writes this tag into `deploy/kustomization.yaml` and pushes it. Argo CD looks every few minutes.

@@ -39,6 +39,10 @@ An admin and the restaurant itself can send a statement again at any time.
 
 A typing mistake would send the numbers of a restaurant to a stranger. So we send a code to a new address, and it counts only after the restaurant has written this code on our page.
 
+image::code-mail.png[The mail with the code,560]
+
+image::confirmed-address.png[The page of the restaurant after that: now it can send the statement by mail,560]
+
 * A code is good for one hour and for five attempts. After that it needs a new one.
 * We send one code in a minute, or a restaurant could fill the mailbox of somebody else.
 * It is a code and not a link. Some mail programs open every link by themselves, and would confirm the address without a person.
