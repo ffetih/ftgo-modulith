@@ -1,9 +1,23 @@
 = FTGO as a modular monolith
 :description: A food delivery application as one Spring Boot application with separate modules.
 
+[.lead]
 A small food delivery application: order, pay, cook, deliver. It is one application with one database, but with modules that really are separate. A test checks that.
 
+[.actions]
+xref:start.adoc[Start it] https://github.com/ffetih/ftgo-modulith[GitHub]
+
+[.hero]
 image::kitchen.png[The kitchen of a restaurant with new, accepted, cooking and ready orders]
+
+== What is interesting in it
+
+[.cards]
+* *The modules are separate*, although it is one application. xref:architecture/modules.adoc[How that works]
+* *No event gets lost*, and there is no Kafka. xref:architecture/events.adoc[How that works]
+* *No money gets lost*, also when the payment provider does not answer. xref:architecture/money.adoc[How that works]
+* *The browser never sees a token.* xref:architecture/login.adoc[How that works]
+* *One can stop, and nobody sees it.* It runs twice in Kubernetes, and Argo CD brings each new version. xref:kubernetes.adoc[How that works]
 
 == Who uses it
 
@@ -22,14 +36,6 @@ image::order-and-courier.png[The live order of the consumer, and the same delive
 image::office.png[The office with two problems, the numbers of today and two open orders]
 
 image::reports.png[The reports of the office: the revenue of each day, the restaurants and the couriers]
-
-== What is interesting in it
-
-* *The modules are separate*, although it is one application. xref:architecture/modules.adoc[How that works]
-* *No event gets lost*, and there is no Kafka. xref:architecture/events.adoc[How that works]
-* *No money gets lost*, also when the payment provider does not answer. xref:architecture/money.adoc[How that works]
-* *The browser never sees a token.* xref:architecture/login.adoc[How that works]
-* *One can stop, and nobody sees it.* It runs twice in Kubernetes, and Argo CD brings each new version. xref:kubernetes.adoc[How that works]
 
 == Where it comes from
 

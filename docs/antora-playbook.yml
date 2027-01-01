@@ -8,6 +8,11 @@ content:
     - url: ./..
       branches: HEAD
       start_path: docs
+      edit_url: https://github.com/ffetih/ftgo-modulith/edit/main/{path}
+antora:
+  extensions:
+    - require: '@antora/lunr-extension'
+      index_latest_only: true
 ui:
   # our own, so the build needs nothing from another server
   bundle:
@@ -15,6 +20,8 @@ ui:
   supplemental_files:
     - path: js/mermaid.min.js
       contents: ./node_modules/mermaid/dist/mermaid.min.js
+    - path: js/highlight.min.js
+      contents: ./node_modules/@highlightjs/cdn-assets/highlight.min.js
 asciidoc:
   attributes:
     page-pagination: ''
