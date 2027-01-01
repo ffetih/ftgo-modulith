@@ -2,7 +2,8 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
+    # a new version in deploy/ is not a new image
+    paths-ignore: ['**.md', 'docs/**', 'deploy/**']
   pull_request:
   workflow_dispatch:
 permissions:

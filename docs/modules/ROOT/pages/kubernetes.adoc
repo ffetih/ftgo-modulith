@@ -37,11 +37,6 @@ kubectl config use-context k3d-ftgo
 kubectl apply -f deploy/k3d/coredns-custom.yaml
 kubectl -n kube-system rollout restart deployment/coredns
 
-# the image, without a registry
-mvn package -DskipTests
-docker build -t ftgo-modulith:local .
-k3d image import ftgo-modulith:local -c ftgo
-
 # the secrets. They are never in a file of the repository.
 kubectl apply -f deploy/namespace.yaml
 . ./.env
@@ -67,13 +62,36 @@ kubectl -n ftgo delete pod <one of them>
 
 Alice is still logged in, and her page goes on. When rita accepts the order now, alice sees it. It does not matter at which of the two they are.
 
-== A new version
+== Let Argo CD do it
+
+Until now we told the cluster what to run. With Argo CD the cluster looks into Git itself, and makes what stands there. Nobody needs `kubectl apply` again.
 
 [source,sh]
 ----
-kubectl -n ftgo rollout restart deployment/ftgo
-kubectl -n ftgo get pods -w
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+kubectl -n argocd rollout status deployment/argocd-server --timeout=5m
+
+kubectl apply -f deploy/argocd/ftgo.yaml
+kubectl -n argocd get application ftgo -w
 ----
+
+`deploy/argocd/ftgo.yaml` is not part of `deploy/kustomization.yaml`: what Argo CD may do is not decided by the files that it brings. The secrets are not in Git, so Argo CD does not know them and leaves them alone.
+
+To see its page at https://localhost:8443, with the user `admin`:
+
+[source,sh]
+----
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+kubectl -n argocd port-forward svc/argocd-server 8443:443
+----
+
+== A new version
+
+Every commit on `main` that changes the application becomes an image, when all tests are green. Its tag is the commit. It runs only when somebody writes this tag into `deploy/kustomization.yaml` and pushes it. Argo CD looks every few minutes.
+
+To go back, take the change back with `git revert`.
 
 First comes a new one, and only when it is ready, an old one goes:
 

@@ -1,0 +1,37 @@
+# What Argo CD may do for FTGO: take the files of one repository, and bring them into one namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ftgo
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ffetih/ftgo-modulith.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: ftgo
+  # of all that does not live in a namespace, only the namespace itself
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ftgo
+  namespace: argocd
+spec:
+  project: ftgo
+  source:
+    repoURL: https://github.com/ffetih/ftgo-modulith.git
+    targetRevision: main
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ftgo
+  syncPolicy:
+    automated:
+      # what is no longer in Git goes away
+      prune: true
+      # what somebody changes by hand goes back
+      selfHeal: true

@@ -9,5 +9,7 @@ resources:
   - ftgo.yaml
   - ingress.yaml
 images:
+  # the version that runs: a commit that the build has made an image of
   - name: ftgo-modulith
-    newTag: local
+    newName: ghcr.io/ffetih/ftgo-modulith
+    newTag: 17ae0112440e52ae84cc1568b5b3c4e9b5ccca7e
