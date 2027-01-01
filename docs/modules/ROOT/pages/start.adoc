@@ -88,3 +88,5 @@ mvn verify
 ----
 
 The tests use a real PostgreSQL and a real mail server in containers. Each module also has its own tests, which start only this module.
+
+And in a real browser, with alice, rita and carl at the same time: xref:browser-tests.adoc[Three people in a browser].
