@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.payment;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,6 +30,7 @@ class StripeWebhookController {
   }
 
   /** The body is read as bytes, because the signature is only right for exactly these bytes. */
+  @Operation(summary = "Stripe tells us that something has changed")
   @PostMapping("/payments/webhooks/stripe")
   ResponseEntity<Void> receive(
       @RequestBody byte[] body,

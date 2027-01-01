@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.courier;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -31,6 +32,7 @@ class CourierController {
     this.dispatcher = dispatcher;
   }
 
+  @Operation(summary = "Become a courier")
   @PostMapping
   @PreAuthorize("hasRole('courier')")
   ResponseEntity<CourierResponse> create(@Valid @RequestBody NewCourier request, Principal user) {
@@ -43,24 +45,28 @@ class CourierController {
   }
 
   /** Not found means: logged in, but not a courier yet. */
+  @Operation(summary = "Me as a courier, 404 before I am one")
   @GetMapping("/me")
   @PreAuthorize("hasRole('courier')")
   ResponseEntity<CourierResponse> getMe(Principal user) {
     return ResponseEntity.of(repository.findByUserId(user.getName()).map(CourierResponse::of));
   }
 
+  @Operation(summary = "A courier, only myself")
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('courier')")
   CourierResponse get(@PathVariable("id") long id, Principal user) {
     return CourierResponse.of(own(id, user));
   }
 
+  @Operation(summary = "Start to work, and get the next waiting delivery")
   @PostMapping("/{id}/on-duty")
   @PreAuthorize("hasRole('courier')")
   CourierResponse startWork(@PathVariable("id") long id, Principal user) {
     return CourierResponse.of(dispatcher.startWork(own(id, user).getId()));
   }
 
+  @Operation(summary = "Stop to work, not possible with a delivery")
   @PostMapping("/{id}/off-duty")
   @PreAuthorize("hasRole('courier')")
   CourierResponse stopWork(@PathVariable("id") long id, Principal user) {

@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.order;
 
 import io.github.ffetih.ftgo.shared.Address;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Max;
@@ -37,6 +38,7 @@ class OrderController {
     this.service = service;
   }
 
+  @Operation(summary = "Order something, with the prices of the menu")
   @PostMapping
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<OrderResponse> place(@Valid @RequestBody NewOrder request, Principal user) {
@@ -52,6 +54,7 @@ class OrderController {
   }
 
   /** My orders, the newest 50. */
+  @Operation(summary = "My orders. With restaurantId: the paid orders for my kitchen")
   @GetMapping
   @PreAuthorize("hasRole('consumer')")
   List<OrderResponse> listMine(Principal user) {
@@ -65,30 +68,35 @@ class OrderController {
     return service.ofRestaurant(restaurantId, user.getName()).stream().map(OrderResponse::of).toList();
   }
 
+  @Operation(summary = "One order, for its consumer and its restaurant")
   @GetMapping("/{id}")
   @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
   OrderResponse get(@PathVariable("id") long id, Principal user) {
     return OrderResponse.of(service.get(id, user.getName()));
   }
 
+  @Operation(summary = "Take the order and say when it will be ready")
   @PostMapping("/{id}/accept")
   @PreAuthorize("hasRole('restaurant')")
   OrderResponse accept(@PathVariable("id") long id, @Valid @RequestBody Acceptance request, Principal user) {
     return OrderResponse.of(service.accept(id, request.readyBy(), user.getName()));
   }
 
+  @Operation(summary = "The kitchen starts")
   @PostMapping("/{id}/preparing")
   @PreAuthorize("hasRole('restaurant')")
   OrderResponse startPreparing(@PathVariable("id") long id, Principal user) {
     return OrderResponse.of(service.startPreparing(id, user.getName()));
   }
 
+  @Operation(summary = "The kitchen is done")
   @PostMapping("/{id}/ready")
   @PreAuthorize("hasRole('restaurant')")
   OrderResponse finishPreparing(@PathVariable("id") long id, Principal user) {
     return OrderResponse.of(service.finishPreparing(id, user.getName()));
   }
 
+  @Operation(summary = "Cancel until the kitchen starts, the money goes back")
   @PostMapping("/{id}/cancel")
   @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
   OrderResponse cancel(@PathVariable("id") long id, Principal user) {

@@ -14,6 +14,8 @@ const proxyPaths = [
   '/oauth2',
   '/login',
   '/logout',
+  '/swagger-ui',
+  '/v3',
 ]
 
 const proxy = Object.fromEntries(

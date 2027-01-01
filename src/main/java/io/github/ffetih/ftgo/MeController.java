@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +18,7 @@ class MeController {
   private static final List<String> ROLES = List.of("consumer", "restaurant", "courier");
 
   /** The principal is a token or the user of a session. Both have the same claims. */
+  @Operation(summary = "Who has logged in, and with which roles")
   @GetMapping("/me")
   @PreAuthorize("isAuthenticated()")
   Me me(@AuthenticationPrincipal ClaimAccessor user, Authentication login) {

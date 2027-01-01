@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.payment;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,7 @@ class PaymentController {
     this.nextPage = nextPage;
   }
 
+  @Operation(summary = "What became of my payment")
   @GetMapping("/{reference}")
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<PaymentResponse> get(@PathVariable("reference") long reference, Principal user) {
@@ -43,6 +45,7 @@ class PaymentController {
    * The bank sends the browser of the consumer here. Anybody can open this address, so it proves nothing. It is only a
    * good moment to ask the provider. Then the browser goes on to a page that knows who is allowed to see what.
    */
+  @Operation(summary = "The way back from the bank, for the browser")
   @GetMapping("/return")
   ResponseEntity<Void> comeBack(@RequestParam("payment_intent") String chargeId) {
     results.askAgain(chargeId);

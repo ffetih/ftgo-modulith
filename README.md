@@ -64,6 +64,9 @@ There is never an arrow back, so `order` does not know that couriers exist. `rev
 good for: it has its own tables and only listens, and the only change in another module was one new
 question to `order`, "from which restaurant is this order of mine?".
 
+Every request, with a form to try it, is at http://localhost:8094/swagger-ui.html. Log in at the page first, and it works
+as this user.
+
 Each module writes this into its `package-info.java`, and a test checks it. Each module also has its own schema in the
 database.
 

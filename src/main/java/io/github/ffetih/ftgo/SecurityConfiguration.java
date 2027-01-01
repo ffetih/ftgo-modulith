@@ -78,7 +78,8 @@ class SecurityConfiguration {
   /** What a browser may open before it has our cookie. */
   private static final RequestMatcher PAGES = new OrRequestMatcher(
       path("/"), path("/index.html"), path("/favicon.svg"), path("/assets/**"),
-      path("/oauth2/**"), path("/login/**"), path("/logout"));
+      path("/oauth2/**"), path("/login/**"), path("/logout"), path("/swagger-ui.html"), path("/swagger-ui/**"),
+      path("/v3/api-docs/**"));
 
   @Bean
   @Order(1)
@@ -93,7 +94,8 @@ class SecurityConfiguration {
         // the browser sends the cookie also when another page asks for it, so a change needs a second proof
         .csrf(csrf -> csrf.csrfTokenRepository(csrfCookie()).csrfTokenRequestHandler(csrfAlways()))
         .authorizeHttpRequests(requests -> {
-          requests.requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg", "/assets/**").permitAll();
+          requests.requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg", "/assets/**",
+              "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
           rules(requests);
         })
         .oauth2Login(login -> login

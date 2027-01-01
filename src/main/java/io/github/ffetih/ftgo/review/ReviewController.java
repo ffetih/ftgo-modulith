@@ -3,6 +3,7 @@ package io.github.ffetih.ftgo.review;
 import io.github.ffetih.ftgo.order.Orders;
 import io.github.ffetih.ftgo.review.ReviewRepository.Rating;
 import io.github.ffetih.ftgo.review.ReviewRepository.Review;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -39,6 +40,7 @@ class ReviewController {
   }
 
   /** The restaurant comes from the order and not from the request, or somebody could review any restaurant. */
+  @Operation(summary = "Review an order that has arrived, once")
   @PostMapping
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<Review> create(@Valid @RequestBody NewReview request, Principal user) {
@@ -56,6 +58,7 @@ class ReviewController {
   }
 
   /** My review of an order. */
+  @Operation(summary = "My review of an order")
   @GetMapping("/{orderId}")
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<Review> get(@PathVariable("orderId") long orderId, Principal user) {
@@ -64,12 +67,14 @@ class ReviewController {
   }
 
   /** Open for everybody, the newest 20. */
+  @Operation(summary = "The newest reviews of a restaurant, without names")
   @GetMapping(params = "restaurantId")
   List<Review> list(@RequestParam("restaurantId") long restaurantId) {
     return repository.newestOf(restaurantId);
   }
 
   /** Open for everybody: /reviews/ratings?restaurant=1&restaurant=2 */
+  @Operation(summary = "The averages of many restaurants")
   @GetMapping("/ratings")
   List<Rating> ratings(@RequestParam("restaurant") @Size(min = 1, max = 100) List<Long> restaurantIds) {
     return repository.ratingsOf(restaurantIds);

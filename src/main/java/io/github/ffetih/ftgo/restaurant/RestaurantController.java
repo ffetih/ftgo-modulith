@@ -2,6 +2,7 @@ package io.github.ffetih.ftgo.restaurant;
 
 import io.github.ffetih.ftgo.shared.Address;
 import io.github.ffetih.ftgo.shared.Money;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -37,6 +38,7 @@ class RestaurantController {
     this.repository = repository;
   }
 
+  @Operation(summary = "Open a restaurant with its menu")
   @PostMapping
   @PreAuthorize("hasRole('restaurant')")
   ResponseEntity<RestaurantResponse> create(@Valid @RequestBody NewRestaurant request, Principal user) {
@@ -46,12 +48,14 @@ class RestaurantController {
   }
 
   /** Open for everybody. Not more than 100, and without the menus. */
+  @Operation(summary = "All restaurants, without the menus")
   @GetMapping
   List<RestaurantSummary> list() {
     return repository.findTop100ByOrderByNameAscIdAsc().stream().map(Restaurant::toSummary).toList();
   }
 
   /** The restaurants that I run. */
+  @Operation(summary = "The restaurants that I run, with the menus")
   @GetMapping("/mine")
   @PreAuthorize("hasRole('restaurant')")
   List<RestaurantResponse> listMine(Principal user) {
@@ -62,11 +66,13 @@ class RestaurantController {
   }
 
   /** Open for everybody, a menu is no secret. */
+  @Operation(summary = "One restaurant with its menu")
   @GetMapping("/{id}")
   ResponseEntity<RestaurantResponse> get(@PathVariable("id") long id) {
     return ResponseEntity.of(repository.findById(id).map(Restaurant::toDetails).map(RestaurantResponse::of));
   }
 
+  @Operation(summary = "A new menu in place of the old one")
   @PutMapping("/{id}/menu")
   @PreAuthorize("hasRole('restaurant')")
   RestaurantResponse replaceMenu(@PathVariable("id") long id, @Valid @RequestBody NewMenu request, Principal user) {

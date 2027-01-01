@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.tracking;
 
 import io.github.ffetih.ftgo.order.Orders;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,6 +35,7 @@ class TrackingController {
   }
 
   /** Many at once, for a list: /tracking?order=1&order=2. Orders that are not mine are missing in the answer. */
+  @Operation(summary = "The stories of many orders")
   @GetMapping
   @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
   List<Tracking> list(@RequestParam("order") @Size(max = 50) List<Long> orderIds, Principal user) {
@@ -41,6 +43,7 @@ class TrackingController {
   }
 
   /** Just after the order the list can be empty, the first event comes in a moment. */
+  @Operation(summary = "All that has happened with an order")
   @GetMapping("/{orderId}")
   @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
   Tracking get(@PathVariable("orderId") long orderId, Principal user) {
@@ -48,6 +51,7 @@ class TrackingController {
     return repository.find(orderId);
   }
 
+  @Operation(summary = "The same, and again after every change")
   @GetMapping(path = "/{orderId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   @PreAuthorize("hasAnyRole('consumer', 'restaurant')")
   ResponseEntity<SseEmitter> stream(@PathVariable("orderId") long orderId, Principal user) {

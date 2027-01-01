@@ -1,5 +1,6 @@
 package io.github.ffetih.ftgo.consumer;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -30,6 +31,7 @@ class ConsumerController {
   }
 
   /** The name comes from the request, but who it is comes from the token. */
+  @Operation(summary = "Become a consumer")
   @PostMapping
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<ConsumerResponse> create(@Valid @RequestBody NewConsumer request, Principal user) {
@@ -42,12 +44,14 @@ class ConsumerController {
   }
 
   /** Not found means: logged in, but not a consumer yet. */
+  @Operation(summary = "Me as a consumer, 404 before I am one")
   @GetMapping("/me")
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<ConsumerResponse> getMe(Principal user) {
     return ResponseEntity.of(repository.findByUserId(user.getName()).map(ConsumerResponse::of));
   }
 
+  @Operation(summary = "A consumer, only myself")
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('consumer')")
   ResponseEntity<ConsumerResponse> get(@PathVariable("id") long id, Principal user) {

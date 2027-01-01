@@ -58,3 +58,13 @@ ftgo:
     base-url: https://api.stripe.com
     return-url: http://localhost:8094/payments/return
     currency: usd
+
+springdoc:
+  # the answers of an error handler would stand at every address
+  override-with-generic-response: false
+  swagger-ui:
+    # a POST after a login at the page needs this second value, like the page itself
+    csrf:
+      enabled: true
+      cookie-name: FTGO_CSRF
+      header-name: X-XSRF-TOKEN

@@ -1,6 +1,7 @@
 package io.github.ffetih.ftgo.courier;
 
 import io.github.ffetih.ftgo.shared.Address;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +30,7 @@ class DeliveryController {
   }
 
   /** My deliveries, the newest 50. Only one of them is not finished, because a courier has only one at a time. */
+  @Operation(summary = "My deliveries")
   @GetMapping
   @PreAuthorize("hasRole('courier')")
   List<DeliveryResponse> listMine(Principal user) {
@@ -39,18 +41,21 @@ class DeliveryController {
         .toList();
   }
 
+  @Operation(summary = "One of my deliveries")
   @GetMapping("/{orderId}")
   @PreAuthorize("hasRole('courier')")
   DeliveryResponse get(@PathVariable("orderId") long orderId, Principal user) {
     return DeliveryResponse.of(own(orderId, user));
   }
 
+  @Operation(summary = "I have the food, possible when the kitchen is done")
   @PostMapping("/{orderId}/picked-up")
   @PreAuthorize("hasRole('courier')")
   DeliveryResponse pickUp(@PathVariable("orderId") long orderId, Principal user) {
     return DeliveryResponse.of(dispatcher.pickUp(own(orderId, user).getOrderId()));
   }
 
+  @Operation(summary = "The consumer has it")
   @PostMapping("/{orderId}/delivered")
   @PreAuthorize("hasRole('courier')")
   DeliveryResponse deliver(@PathVariable("orderId") long orderId, Principal user) {
